@@ -1324,7 +1324,7 @@ async function shrink(file){
 }
 
 /* ---------- hands-free cooking ---------- */
-let wake=null,speaking=false,quietUntil=0,fired=false,wantMic=false,heardAt=0,firedWords='',lastSeg=null;
+let wake=null,speaking=false,quietUntil=0,fired=false,wantMic=false,heardAt=0,firedWords='',lastSeg=null,askT=0;
 const synth=window.speechSynthesis||null;
 function cur(){return byId(curId)}
 let cookedThisTime=false;
@@ -1646,11 +1646,24 @@ const CMDS=[[/\b(slower|slow down|too fast)\b/,'slower'],[/\b(faster|speed up|qu
 let lastHeard='',asking=null;
 const QWORD=/^(how|what|what's|whats|when|where|which|why|who|can|could|should|shall|do|does|did|is|are|will|would|may|hey claude|question)\b/;
 /* questions while cooking: answered from this recipe, short enough to hear */
+/* "how much butter?" is answered straight from the recipe, no waiting */
+const QSTOP=new Set('the a an of i we you do does did should will would is are it this that need use add put goes go in for to into my our total all altogether again'.split(' '));
+const sing=w=>w.replace(/(ies)$/,'y').replace(/(oes|ches|shes|sses|xes)$/,m=>m.slice(0,-2)).replace(/([^s])s$/,'$1');
+function quickAnswer(q,r){
+ const m=q.match(/\bhow (?:much|many)\s+(.+)$/);if(!m)return '';
+ const want=wordsOf(m[1]).map(sing).filter(w=>!QSTOP.has(w)&&w.length>1);if(!want.length)return '';
+ let best=0,hits=[];
+ for(const i of r.ingredients){const have=wordsOf(i.item).map(sing);const n=want.filter(w=>have.includes(w)).length;if(n>best){best=n;hits=[i]}else if(n&&n===best)hits.push(i)}
+ if(!best)return '';
+ const list=hits.slice(0,4).map(i=>ingText(r,i).replace(/\s*\(.*?\)/g,''));
+ return 'You need '+(list.length>1?list.slice(0,-1).join(', ')+' and '+list[list.length-1]:list[0])+'.';
+}
 async function ask(q){
  const r=cur();if(!r)return;
  const box=$('#answer');box.classList.remove('hidden');
  box.innerHTML='<b></b><span></span>';box.querySelector('b').textContent='You asked: '+q;
  const out=box.querySelector('span');
+ {const qa=quickAnswer(q,r);if(qa){out.textContent=qa;say(qa);return}}
  box.insertAdjacentHTML('beforeend','<br>'+gLink(q+' '+r.title));
  if(!sample){out.textContent='Questions aren\u2019t available right now. ';say('Sorry, I can\u2019t answer questions right now.');return}
  out.textContent='Thinking…';
@@ -1712,7 +1725,11 @@ function hear(text,final,seg){
  /* serving changes, new timers and questions wait for the whole phrase */
  if(SERV.test(t)){if(final){lastHeard=t;if(!fired)run('serv');fired=false}return}
  if(XTIMER.test(t)){if(!fired&&!$('#cook').classList.contains('hidden')){fired=true;firedAt=words.length;firedWords=words.join(' ');extraTimer(t)}if(final)fired=false;return}
- if(QWORD.test(t.trim())){if(final){if(!fired&&!$('#cook').classList.contains('hidden'))ask(t);fired=false}return}
+ if(QWORD.test(t.trim())){
+  /* answer after a short silence instead of waiting for the phone to decide you're done */
+  clearTimeout(askT);const cooking=!$('#cook').classList.contains('hidden');
+  if(final){if(!fired&&cooking)ask(t);fired=false;return}
+  askT=setTimeout(()=>{if(!fired&&cooking&&!$('#cook').classList.contains('hidden')){fired=true;firedAt=words.length;firedWords=words.join(' ');ask(t)}},900);return}
  if(tail){
   const hit=CMDS.find(([re])=>re.test(tail));
   if(hit){fired=true;firedAt=words.length;firedWords=words.join(' ');lastHeard=t;run(hit[1])}
