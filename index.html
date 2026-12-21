@@ -290,6 +290,15 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
 .tm button.tadj{min-width:0;padding-left:12px;padding-right:12px}
 .rc .cost{display:block;font-size:.85em;color:var(--green,#2f6b45);font-weight:600}
 #haveChips{margin-top:12px}
+.kset{background:light-dark(#fff,#111914);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:12px 0}
+.kset>b,.kset>label>b{display:block;font-size:1.05em}
+.kset .status{margin:4px 0 10px}
+.kset .chips button{background:transparent;border:1.5px solid var(--basilInk);color:var(--basilInk)}
+.kset .chips button.on,.kset .chips button[aria-pressed=true]{background:var(--basil);border-color:var(--basil);color:#fff}
+.kset #staples:not(:empty){margin-top:10px}
+.kset select{min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);font-size:16px;background:transparent;color:inherit;min-width:200px}
+.kset .bigrow{display:flex;align-items:center;gap:10px;margin:0}
+.kset .bigrow input{width:22px;height:22px}
 </style>
 </head>
 <body>
@@ -350,16 +359,26 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
    <div class="files" id="kitchen">
     <h3>Your kitchen</h3>
     <p class="status">Set these once. They stay on this phone.</p>
-    <b>Allergies and diets</b>
-    <p class="status">Recipes with these get a warning and ready-made swaps.</p>
-    <div class="chips" id="dietChips" role="group" aria-label="Allergies and diets"></div>
-    <b>Things you always have</b>
-    <p class="status">These stay off your shopping list.</p>
-    <div class="chips" id="staples"></div>
-    <form class="row" id="stapleForm"><input type="text" id="stapleAdd" placeholder="e.g. flour, olive oil" aria-label="Something you always have" style="flex:1;min-width:160px"><button type="submit" class="g">Add</button></form>
-    <label class="bigrow" for="regionSel"><b>Prices</b> <select id="regionSel" aria-label="Which area's average prices"></select></label>
-    <p class="status">Recipes without prices get a rough cost from average US grocery prices (US Bureau of Labor Statistics). Pick your area.</p>
-    <label class="bigrow"><input type="checkbox" id="bigText"> <b>Big text</b> <span class="status">Larger, darker writing everywhere</span></label>
+    <div class="kset">
+     <b>Allergies and diets</b>
+     <p class="status">Tap any that apply. Recipes with them get a warning and ready-made swaps.</p>
+     <div class="chips" id="dietChips" role="group" aria-label="Allergies and diets"></div>
+    </div>
+    <div class="kset">
+     <b>Things you always have</b>
+     <p class="status">Type one and tap Add. These stay off your shopping list.</p>
+     <form class="row" id="stapleForm"><input type="text" id="stapleAdd" placeholder="e.g. flour, olive oil" aria-label="Something you always have" style="flex:1;min-width:160px"><button type="submit" class="g">Add</button></form>
+     <div class="chips" id="staples"></div>
+    </div>
+    <div class="kset">
+     <label for="regionSel"><b>Prices</b></label>
+     <p class="status">Recipes without prices get a rough cost from average US grocery prices (US Bureau of Labor Statistics). Pick your area.</p>
+     <select id="regionSel" aria-label="Which area's average prices"></select>
+    </div>
+    <div class="kset">
+     <label class="bigrow"><input type="checkbox" id="bigText"> <b>Big text</b></label>
+     <p class="status">Larger, darker writing everywhere.</p>
+    </div>
    </div>
    <div class="files">
     <h3>Recipe files on your phone</h3>
@@ -679,9 +698,9 @@ function dietHits(r){
 }
 function drawKitchen(){
  const on=extras.diet||[];
- $('#dietChips').innerHTML=DIETS.map(([k,l])=>`<button type="button" data-diet="${k}" aria-pressed="${on.includes(k)}" class="${on.includes(k)?'on':''}">${on.includes(k)?'✓ ':''}${l}</button>`).join('');
+ $('#dietChips').innerHTML=DIETS.map(([k,l])=>`<button type="button" data-diet="${k}" aria-pressed="${on.includes(k)}" class="${on.includes(k)?'on':''}">${on.includes(k)?'✓ ':'+ '}${l}</button>`).join('');
  const st=extras.staples||[];
- $('#staples').innerHTML=st.length?st.map(x=>`<button type="button" data-unstaple="${esc(x)}" aria-label="Remove ${esc(x)}">${esc(x)} ×</button>`).join(''):'<span class="status">Nothing yet. On the shopping list, tap "Always have" on an item.</span>';
+ $('#staples').innerHTML=st.length?st.map(x=>`<button type="button" data-unstaple="${esc(x)}" aria-label="Remove ${esc(x)}">${esc(x)} ×</button>`).join(''):'<span class="status">Nothing yet. You can also tap "Always have" on a shopping list item.</span>';
  $('#bigText').checked=document.documentElement.classList.contains('big');
  $('#regionSel').innerHTML=REGIONS.map((n,k)=>`<option value="${k}"${k===region()?' selected':''}>${n}</option>`).join('');
 }
