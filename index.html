@@ -1271,6 +1271,9 @@ ${SCHEMA}`,{video:txt})}
  }finally{btn.disabled=false}
 });
 /* pasting a recipe replaces whatever was in the box, another recipe included (short pastes, like a word, still go where the cursor is) */
+/* on a computer, Enter gets the recipe; Shift+Enter still makes a new line */
+$('#paste').addEventListener('keydown',e=>{if(ON_PC&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!e.ctrlKey&&!e.altKey){e.preventDefault();if($('#paste').value.trim()||document.querySelector('#photoBox input[type=file]')?.files?.length)$('#tidyBtn').click()}});
+if(ON_PC)$('#paste').placeholder+=' Press Enter to get it.';
 $('#paste').addEventListener('paste',e=>{const t=(e.clipboardData&&e.clipboardData.getData('text'))||'';if(t.trim().length<=40)return;e.preventDefault();const box=e.target;box.value=t.trim();box.setSelectionRange(0,0);box.scrollTop=0;box.dispatchEvent(new Event('input'))});
 $('#paste').addEventListener('input',e=>{draft=e.target.value;snap();if(draft.trim().length>40&&!$('#blockHelp').classList.contains('hidden'))hideBlockHelp()});
 let mode='text',vidSrc='';
@@ -1285,7 +1288,7 @@ function showBlockHelp(host,url){
  ${/^https:\/\//i.test(url)?`<a class="vidbtn" href="${esc(url)}" target="_blank" rel="noopener">Open the recipe</a>`:''}
  <button type="button" class="p" id="pasteBtn">Paste the recipe</button><span class="status" id="pasteNote"></span>`;
  $('#pasteBtn').onclick=pasteCopied;
- b.classList.remove('hidden');$('#paste').placeholder='Press and hold here, then tap Paste.';
+ b.classList.remove('hidden');$('#paste').placeholder=ON_PC?'Click here and press Ctrl+V to paste.':'Press and hold here, then tap Paste.';
 }
 /* one tap: what they copied goes into the box and Get recipe starts */
 async function pasteCopied(){
@@ -1296,7 +1299,7 @@ async function pasteCopied(){
  if(t.length<80||/^https?:\/\/\S+$/.test(t)){note.className='status err';note.textContent='That\u2019s only the link. Go back to the website and copy the recipe words themselves.';return}
  hideBlockHelp();$('#paste').value=t;draft=t;snap();$('#tidyBtn').click();
 }
-function hideBlockHelp(){$('#blockHelp').classList.add('hidden');$('#paste').placeholder='Paste a recipe, or a link from a website, YouTube, TikTok or Instagram.'}
+function hideBlockHelp(){$('#blockHelp').classList.add('hidden');$('#paste').placeholder='Paste a recipe, or a link from a website, YouTube, TikTok or Instagram.'+(ON_PC?' Press Enter to get it.':'')}
 /* one box for everything: Get recipe works out whether it holds a link, a recipe or (with photos added) a picture */
 function setMode(m){hideBlockHelp();mode=m;$('#addStatus').textContent='';snap()}
 function pickMode(){
