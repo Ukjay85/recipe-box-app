@@ -50,6 +50,10 @@ header svg{flex:none;width:96px;height:auto}
  .ing li{gap:8px}
 }
 .hidden{display:none!important}
+.blockhelp{background:var(--bg);border:2px solid var(--tom);border-radius:14px;padding:14px 16px;display:grid;gap:8px}
+.blockhelp b{font-size:17px}.blockhelp ol{margin:0;padding-left:22px;display:grid;gap:6px}
+.blockhelp a,.blockhelp button{justify-self:start}
+.blockhelp #pasteBtn{min-height:52px;font-size:18px;padding:12px 22px}
 .add{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;background:var(--leaf);border-radius:18px;padding:18px}
 .add h2{font-size:26px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -293,6 +297,7 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
      <input type="file" id="photo" accept="image/*" multiple class="vh">
      <p class="status" id="photoNote">Snap a recipe card, a cookbook page or a handwritten recipe. Add up to 4 photos if it runs over the back.</p>
     </div>
+    <div id="blockHelp" class="blockhelp hidden" role="alert"></div>
     <textarea id="paste" placeholder="Paste the whole recipe page here. Life stories, ads and comments are fine: they get removed."></textarea>
     <div id="linkBox" class="hidden">
      <input type="url" id="link" placeholder="https://www.example.com/best-brownies" aria-label="Recipe web address" inputmode="url">
@@ -1031,23 +1036,43 @@ ${SCHEMA}`,{video:txt})}
   vidSrc='';
   try{const src=images&&images[0]||(picUrl&&fetchPic?await Promise.race([fetchPic(picUrl),new Promise((_,no)=>setTimeout(no,15000))]):null);if(src)r.img=await thumb(src)}catch(x){}
   await put(r);
-  $('#paste').value='';$('#link').value='';draft='';st.textContent='';
+  $('#paste').value='';$('#link').value='';draft='';st.textContent='';hideBlockHelp();
   if(isPhoto){photos=[];$('#photo').value='';$('#photoNote').textContent='Snap a recipe card, a cookbook page or a handwritten recipe.'}
   justSaved=true;open(r.id);
  }catch(err){
   const busy=err&&['rate_limited','not_granted','no_helper','offline','daily_limit'].includes(err.code);
   if(isUrl&&!busy&&VID.test(txt)){setMode('text');vidSrc=txt;st.className='status err';st.textContent=`Couldn\u2019t get the recipe from that ${vidSite(txt)} video. Open the video, copy the words under it (press and hold the caption or description, then Copy) and paste them here. The video link is kept, so you can watch it from the recipe.`;$('#paste').focus();return}
-  if(isUrl&&!busy){setMode('text');st.className='status err';let host='';try{host=new URL(txt).hostname.replace(/^www\./,'')}catch(x){}st.textContent=`${host||'This website'} doesn\u2019t let apps read its recipes. Open the recipe page, press and hold on the recipe to select it, tap Copy, then paste it here and tap Get recipe.`;$('#paste').focus();return}
+  if(isUrl&&!busy){setMode('text');let host='';try{host=new URL(txt).hostname.replace(/^www\./,'')}catch(x){}showBlockHelp(host,txt);st.textContent='';setTimeout(()=>$('#blockHelp').scrollIntoView({block:'start',behavior:'smooth'}),60);return}
   st.className='status err';
   st.textContent=err&&err.code==='daily_limit'?'Recipe box has reached today\u2019s free tidying limit. Try again tomorrow, or type the recipe in yourself with Edit.':err&&err.code==='rate_limited'?'The recipe helper is busy. Wait a minute and try again.':err&&err.code==='not_granted'?'Tidying was turned off for this page.':(err&&err.message)||'Something went wrong. Try again.';
  }finally{btn.disabled=false}
 });
-$('#paste').addEventListener('input',e=>{draft=e.target.value;snap()});
+$('#paste').addEventListener('input',e=>{draft=e.target.value;snap();if(draft.trim().length>40&&!$('#blockHelp').classList.contains('hidden'))hideBlockHelp()});
 let mode='text',vidSrc='';
 /* recipe videos: YouTube, TikTok, Instagram, Facebook */
 const VID=/^https?:\/\/([a-z0-9-]+\.)*(youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|fb\.watch)\//i;
 const vidSite=u=>/youtu/i.test(u)?'YouTube':/tiktok/i.test(u)?'TikTok':/instagram/i.test(u)?'Instagram':'Facebook';
-function setMode(m){mode=m;$('#mText').setAttribute('aria-selected',m==='text');$('#mLink').setAttribute('aria-selected',m==='link');$('#mPhoto').setAttribute('aria-selected',m==='photo');$('#paste').classList.toggle('hidden',m!=='text');$('#linkBox').classList.toggle('hidden',m!=='link');$('#photoBox').classList.toggle('hidden',m!=='photo');$('#addStatus').textContent='';snap()}
+/* a site that won't let apps read it: the copy-and-paste steps go right above the paste box */
+function showBlockHelp(host,url){
+ const b=$('#blockHelp');
+ b.innerHTML=`<b>${esc(host||'This website')} won\u2019t let apps read its recipes, so copy it yourself. It only takes a moment:</b>
+ <ol><li>Tap <b>Open the recipe</b> below.</li><li>Press and hold on the recipe title, then drag the blue handle down to the end of the steps. Or tap <b>Select all</b>.</li><li>Tap <b>Copy</b>, then come back to Recipe box.</li><li>Tap <b>Paste the recipe</b>. That's it.</li></ol>
+ ${/^https:\/\//i.test(url)?`<a class="vidbtn" href="${esc(url)}" target="_blank" rel="noopener">Open the recipe</a>`:''}
+ <button type="button" class="p" id="pasteBtn">Paste the recipe</button><span class="status" id="pasteNote"></span>`;
+ $('#pasteBtn').onclick=pasteCopied;
+ b.classList.remove('hidden');$('#paste').placeholder='Press and hold here, then tap Paste.';
+}
+/* one tap: what they copied goes into the box and Get recipe starts */
+async function pasteCopied(){
+ const note=$('#pasteNote');let t='';
+ try{t=await navigator.clipboard.readText()}catch(e){note.className='status err';note.textContent='Your phone didn\u2019t let Recipe box read what you copied. Press and hold in the box below and tap Paste instead.';$('#paste').focus();return}
+ t=String(t||'').trim();
+ if(!t){note.className='status err';note.textContent='Nothing copied yet. Copy the recipe on the website first.';return}
+ if(t.length<80||/^https?:\/\/\S+$/.test(t)){note.className='status err';note.textContent='That\u2019s only the link. Go back to the website and copy the recipe words themselves.';return}
+ hideBlockHelp();$('#paste').value=t;draft=t;snap();$('#tidyBtn').click();
+}
+function hideBlockHelp(){$('#blockHelp').classList.add('hidden');$('#paste').placeholder='Paste the whole recipe page here. Life stories, ads and comments are fine: they get removed.'}
+function setMode(m){hideBlockHelp();mode=m;$('#mText').setAttribute('aria-selected',m==='text');$('#mLink').setAttribute('aria-selected',m==='link');$('#mPhoto').setAttribute('aria-selected',m==='photo');$('#paste').classList.toggle('hidden',m!=='text');$('#linkBox').classList.toggle('hidden',m!=='link');$('#photoBox').classList.toggle('hidden',m!=='photo');$('#addStatus').textContent='';snap()}
 $('#mText').onclick=()=>setMode('text');
 $('#mLink').onclick=()=>setMode('link');
 $('#mPhoto').onclick=()=>setMode('photo');
