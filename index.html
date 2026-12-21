@@ -1047,6 +1047,8 @@ ${SCHEMA}`,{video:txt})}
   st.textContent=err&&err.code==='daily_limit'?'Recipe box has reached today\u2019s free tidying limit. Try again tomorrow, or type the recipe in yourself with Edit.':err&&err.code==='rate_limited'?'The recipe helper is busy. Wait a minute and try again.':err&&err.code==='not_granted'?'Tidying was turned off for this page.':(err&&err.message)||'Something went wrong. Try again.';
  }finally{btn.disabled=false}
 });
+/* pasting a recipe replaces whatever was in the box, another recipe included (short pastes, like a word, still go where the cursor is) */
+$('#paste').addEventListener('paste',e=>{const t=(e.clipboardData&&e.clipboardData.getData('text'))||'';if(t.trim().length<=40)return;e.preventDefault();const box=e.target;box.value=t.trim();box.setSelectionRange(0,0);box.scrollTop=0;box.dispatchEvent(new Event('input'))});
 $('#paste').addEventListener('input',e=>{draft=e.target.value;snap();if(draft.trim().length>40&&!$('#blockHelp').classList.contains('hidden'))hideBlockHelp()});
 let mode='text',vidSrc='';
 /* recipe videos: YouTube, TikTok, Instagram, Facebook */
