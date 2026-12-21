@@ -69,19 +69,26 @@ function ai_(req) {
 
   var body = {contents: [{role: 'user', parts: parts}]};
   if (vid && parts.length > 1) body.generationConfig = {mediaResolution: 'MEDIA_RESOLUTION_LOW'};
-  if (req.web === true) body.tools = [{url_context: {}}, {google_search: {}}];
-  var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent', {
-    method: 'post',
-    contentType: 'application/json',
-    headers: {'x-goog-api-key': key},
-    payload: JSON.stringify(body),
-    muteHttpExceptions: true
-  });
-  var code = res.getResponseCode();
-  if (code === 429) return {error: 'busy'};
-  if (code >= 400) return {error: 'gemini_' + code, detail: res.getContentText().slice(0, 300)};
+  // web: let Gemini open the link itself, or search for it. If Google refuses one way, try the next.
+  var tries = req.web === true ? [[{url_context: {}}, {google_search: {}}], [{url_context: {}}], [{google_search: {}}]] : [null];
+  var res, code, why = [];
+  for (var i = 0; i < tries.length; i++) {
+    if (tries[i]) body.tools = tries[i]; else delete body.tools;
+    res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent', {
+      method: 'post',
+      contentType: 'application/json',
+      headers: {'x-goog-api-key': key},
+      payload: JSON.stringify(body),
+      muteHttpExceptions: true
+    });
+    code = res.getResponseCode();
+    if (code < 400) break;
+    why.push(code + ' ' + res.getContentText().slice(0, 200));
+  }
+  if (code === 429 && !req.web) return {error: 'busy'};
+  if (code >= 400) return {error: code === 429 ? 'busy' : 'gemini_' + code, detail: why.join(' | ').slice(0, 700)};
   var reply = JSON.parse(res.getContentText());
-  var c = reply.candidates && body.candidates[0];
+  var c = reply.candidates && reply.candidates[0];
   var text = c && c.content && c.content.parts ? c.content.parts.map(function (p) { return p.text || ''; }).join('') : '';
   return {text: text};
 }
