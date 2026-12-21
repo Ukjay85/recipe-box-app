@@ -1379,6 +1379,9 @@ function ingFlip(r,i){const m=ingState(r);m.hand[i]=!ingUsed(r,i)}
 /* the step you're on: its "You'll need" starts fresh (even if an earlier step used some of it), tap to cross out */
 function nowTicked(r,i){const m=ingMark[r.id];return !!(m&&m.now&&m.now.s===step&&m.now.t[i])}
 function nowFlip(r,i){const m=ingState(r);if(!m.now||m.now.s!==step)m.now={s:step,t:{}};m.now.t[i]=!m.now.t[i];if(m.now.t[i])m.hand[i]=true}
+/* a "gather everything" step lists every ingredient (it doesn't cross them out) */
+const isGather=s=>!(s.uses||[]).length&&/\b(gather|assemble|collect|get out|set out|lay out|measure out|have ready)\b[^.]*\b(all|your|the)?\s*ingredients\b/i.test(s.text||'');
+const showUses=(r,s)=>isGather(s)?r.ingredients.map((_,i)=>i):(s.uses||[]);
 function allIngList(r){const n=r.ingredients.filter((_,i)=>ingUsed(r,i)).length;
  return `<details class="allIng" id="cAll"${allIngOpen?' open':''}><summary>All ingredients <span>(${n} of ${r.ingredients.length} used)</span></summary><ul>${r.ingredients.map((x,i)=>`<li data-ing="${i}" class="${ingUsed(r,i)?'got':''}" role="checkbox" aria-checked="${ingUsed(r,i)}">${esc(noNote(ingText(r,x)))}</li>`).join('')}</ul></details>`}
 let allIngOpen=false;
@@ -1399,10 +1402,10 @@ function drawStep(){
   $('#cNeed').innerHTML='<b>Finished</b><ul><li>Say "back" to hear the last step again</li></ul>'+allIngList(r);
   $('#cNext').textContent='Finish';
  }else{
-  const s=r.steps[step],u=(s.uses||[]).map(i=>r.ingredients[i]).filter(Boolean);
+  const s=r.steps[step],su=showUses(r,s),u=su.map(i=>r.ingredients[i]).filter(Boolean);
   $('#cNum').textContent=`Step ${step+1} of ${n}`;
   $('#cText').textContent=stepText(r,s);
-  $('#cNeed').innerHTML=(u.length?`<b>You'll need</b><ul>${(s.uses||[]).filter(i=>r.ingredients[i]).map(i=>`<li data-ing="${i}" data-now="1" class="${nowTicked(r,i)?'got':''}" role="checkbox" aria-checked="${nowTicked(r,i)}">${esc(noNote(ingText(r,r.ingredients[i])))}</li>`).join('')}</ul>`:'<b>You\'ll need</b><ul><li>No new ingredients</li></ul>')+allIngList(r);
+  $('#cNeed').innerHTML=(u.length?`<b>You'll need</b><ul>${su.filter(i=>r.ingredients[i]).map(i=>`<li data-ing="${i}" data-now="1" class="${nowTicked(r,i)?'got':''}" role="checkbox" aria-checked="${nowTicked(r,i)}">${esc(noNote(ingText(r,r.ingredients[i])))}</li>`).join('')}</ul>`:'<b>You\'ll need</b><ul><li>No new ingredients</li></ul>')+allIngList(r);
   $('#cNext').textContent=step===n-1?'Done':'Done · next';
  }
  $('#cBack').disabled=step<0;
@@ -1414,7 +1417,7 @@ function spokenStep(){
  const r=cur(),n=r.steps.length;
  if(step>=n)return 'That was the last step. Enjoy your meal!';
  /* say each ingredient once: skip ones an earlier step already used */
- const s=r.steps[step],u=(s.uses||[]).filter(i=>!r.steps.slice(0,step).some(p=>(p.uses||[]).includes(i))).map(i=>r.ingredients[i]).filter(Boolean);
+ const s=r.steps[step],u=showUses(r,s).filter(i=>!r.steps.slice(0,step).some(p=>(p.uses||[]).includes(i))).map(i=>r.ingredients[i]).filter(Boolean);
  return `Step ${step+1} of ${n}. `+(u.length?`You'll need: ${u.map(i=>sayIng(r,i)).join('. ')}. `:'')+stepText(r,s)+(step===n-1?' That is the last step.':'');
 }
 function go(d){
