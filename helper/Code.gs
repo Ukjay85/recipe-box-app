@@ -12,6 +12,7 @@
  *   {action:"page", url:"https://..."}  ->  {recipe:{...}|null, text:"page text", title:"..."}
  *   {action:"social", url:"YouTube/TikTok/Instagram link"}  ->  {site, title, text (description or caption), link (a recipe page it points to)}
  *   {action:"ai", prompt, video:"YouTube link"}  ->  Gemini watches the video
+ *   {action:"img", url:"picture address"}  ->  {mime, data:"<base64>"} (the recipe's picture for its card)
  */
 
 var MODEL = 'gemini-3.5-flash-lite';   // free tier, reads photos; change here to switch model
@@ -27,6 +28,7 @@ function doPost(e) {
     if (req.action === 'ai') return out_(ai_(req));
     if (req.action === 'page') return out_(page_(req.url));
     if (req.action === 'social') return out_(social_(req.url));
+    if (req.action === 'img') return out_(img_(req.url));
     return out_({error: 'unknown'});
   } catch (err) {
     return out_({error: String(err && err.message || err).slice(0, 200)});
@@ -105,7 +107,9 @@ function page_(url) {
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"')
     .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim().slice(0, 30000);
-  return {recipe: recipe ? slim_(recipe) : null, text: text, title: decode_(title.trim())};
+  var og = (html.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i) || [])[1] || '';
+  var image = (recipe && imgUrl_(recipe.image)) || decode_(og);
+  return {recipe: recipe ? slim_(recipe) : null, text: text, title: decode_(title.trim()), image: /^https?:\/\//i.test(image) ? image : ''};
 }
 
 /* ---------- recipe videos: the words the cook wrote under the video ---------- */
@@ -145,7 +149,10 @@ function social_(url) {
   for (var i = 0; i < links.length && i < 3 && !link; i++) {
     try { var pg = page_(links[i]); if (pg.recipe && pg.recipe.ingredients.length) link = links[i]; } catch (e) {}
   }
-  return {site: site, title: title, text: String(text || '').slice(0, 8000), link: link};
+  var image = '';
+  if (site === 'youtube') { var id = (url.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/) || [])[1]; if (id) image = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg'; }
+  else image = meta_(h, 'og:image');
+  return {site: site, title: title, text: String(text || '').slice(0, 8000), link: link, image: /^https?:\/\//i.test(image) ? image : ''};
 }
 
 function decodeKeep_(s) {
@@ -170,6 +177,27 @@ function steps_(x, out) {
   if (x.text) return steps_(x.text, out);
   if (x.name) return steps_(x.name, out);
   return out;
+}
+
+/* the recipe's picture, so its card in the app has a photo */
+function imgUrl_(x) {
+  if (!x) return '';
+  if (typeof x === 'string') return x;
+  if (Array.isArray(x)) return imgUrl_(x[0]);
+  return String(x.url || x.contentUrl || '');
+}
+
+function img_(url) {
+  url = String(url || '');
+  if (!/^https?:\/\//i.test(url)) return {error: 'bad_url'};
+  var res = UrlFetchApp.fetch(url, {muteHttpExceptions: true, followRedirects: true,
+    headers: {'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Mobile Safari/537.36'}});
+  if (res.getResponseCode() >= 400) return {error: 'blocked'};
+  var blob = res.getBlob(), mime = String(blob.getContentType() || '').split(';')[0];
+  if (!/^image\/(jpeg|png|webp|gif)$/i.test(mime)) return {error: 'not_image'};
+  var bytes = blob.getBytes();
+  if (bytes.length > 4000000) return {error: 'too_big'};
+  return {mime: mime, data: Utilities.base64Encode(bytes)};
 }
 
 function slim_(r) {

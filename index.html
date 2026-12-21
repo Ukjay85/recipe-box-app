@@ -140,7 +140,15 @@ button.small{min-height:34px;padding:4px 12px;font-size:14px;margin-left:6px;ver
 .saved{display:inline-block;background:var(--leaf);color:var(--ink);border-radius:99px;padding:4px 14px;font-weight:600;margin-bottom:6px}
 .libhead input{max-width:260px}
 .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px}
-.rc{text-align:left;display:grid;gap:6px;background:var(--card);border-radius:16px;padding:16px 18px;border:1.5px solid transparent;min-height:110px;align-content:start}
+.rc{text-align:left;display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;background:var(--card);border-radius:16px;padding:14px 16px;border:1.5px solid transparent;min-height:96px}
+.rc .rt{display:grid;gap:5px;align-content:start;color:var(--ink);font-size:16px;font-weight:400}
+.pic{width:64px;height:64px;border-radius:14px;display:grid;place-items:center;overflow:hidden;flex:none}
+.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.pic svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pic.t0{background:#e3efe7;color:#1d4a36}.pic.t1{background:#fde3da;color:#b8341c}.pic.t2{background:#fbefc6;color:#7d5a00}.pic.t3{background:#e6ece0;color:#4b6130}
+.rhead{display:flex;gap:16px;align-items:center;margin:6px 0 10px}.rhead .rtitle{margin:0}
+.rhead .pic{width:96px;height:96px;border-radius:18px}.rhead .pic svg{width:44px;height:44px}
+.photorow .status{flex-basis:100%}
 .rc:hover{border-color:var(--line)}
 .rc b{font-family:"DM Serif Display",Georgia,serif;font-weight:400;font-size:22px;line-height:1.1}
 .rc span{color:var(--soft);font-weight:500;font-size:14px}
@@ -218,17 +226,20 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
 .say b{color:#fff}
 /* phone: tighter, calmer front page */
 @media(max-width:600px){
+ .rc{grid-template-columns:56px minmax(0,1fr);gap:12px;min-height:0}
+ .rc .pic{width:56px;height:56px;border-radius:12px}
+ .rhead .pic{width:76px;height:76px}
  .tabs button{min-height:38px;padding:6px}
  .add{padding:14px 14px 12px;gap:10px;border-radius:16px}
  .add h2{font-size:24px}
- .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:4px;padding:4px}
- .seg button{padding:6px 4px;min-height:40px;font-size:15px}
+ .add .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:4px;padding:4px}
+ .add .seg button{padding:6px 4px;min-height:40px;font-size:15px}
  textarea{min-height:110px}
  .hint{margin-top:0}
  .libhead{margin:22px 0 10px}
  .libhead input{max-width:none}
  .list{gap:8px}
- .rc{min-height:0;padding:12px 16px;gap:2px}
+ .rc{padding:10px 12px}
  .rc b{font-size:21px}
  .letter{margin:8px 0 -2px;font-size:22px}
 }
@@ -429,7 +440,7 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().ca
 let view='lib',curId=null,editing=false,step=-1,draft='';
 const LS='recipebox.v1';
 const local=()=>{try{return JSON.parse(localStorage.getItem(LS))||[]}catch(e){return[]}};
-const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(recipes))}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(recipes));return true}catch(e){return false}};
 const sortKey=t=>String(t||'').trim().replace(/^(the|a|an)\s+/i,'').toLowerCase();
 const all=()=>[...recipes].sort((a,b)=>sortKey(a.title).localeCompare(sortKey(b.title))).concat(EXAMPLE);
 let justSaved=false;
@@ -465,8 +476,49 @@ function drawList(){
 }
 function card(r){
  const last=r.cooked&&r.cooked.length?r.cooked[r.cooked.length-1]:0;
- return `<button type="button" class="rc" data-id="${esc(r.id)}">${r.example?'<span class="tag">Example</span>':''}<b>${r.fav?'<span class="star" aria-label="Favourite">★</span> ':''}${esc(r.title)}</b>${r.rating?`<span class="star" aria-label="${r.rating} stars">${'★'.repeat(r.rating)}</span>`:''}${last?`<span class="made">Made ${esc(ago(last))}</span>`:''}<span>${[r.time,r.servings&&('Serves '+r.servings),r.steps.length+' steps'].filter(Boolean).map(esc).join(' · ')}</span></button>`;
+ return `<button type="button" class="rc" data-id="${esc(r.id)}">${pic(r)}<span class="rt">${r.example?'<span class="tag">Example</span>':''}<b>${r.fav?'<span class="star" aria-label="Favourite">★</span> ':''}${esc(r.title)}</b>${r.rating?`<span class="star" aria-label="${r.rating} stars">${'★'.repeat(r.rating)}</span>`:''}${last?`<span class="made">Made ${esc(ago(last))}</span>`:''}<span>${[r.time,r.servings&&('Serves '+r.servings),r.steps.length+(r.steps.length===1?' step':' steps')].filter(Boolean).map(esc).join(' · ')}</span></span></button>`;
 }
+/* ---------- recipe pictures: your photo, the recipe's own picture, or a food drawing ---------- */
+const okImg=u=>/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u||'')&&u.length<400000;
+const ICONS={
+ Breakfast:'<ellipse cx="12" cy="8" rx="8" ry="2.6"/><path d="M4 8v3c0 1.4 3.6 2.6 8 2.6s8-1.2 8-2.6V8M4 11v3c0 1.4 3.6 2.6 8 2.6s8-1.2 8-2.6v-3M4 14v3c0 1.4 3.6 2.6 8 2.6s8-1.2 8-2.6v-3"/>',
+ Mains:'<path d="M4 10h16v4a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M2 10h20M9 7c0-1.2 1-1.3 1-2.5M14 7c0-1.2 1-1.3 1-2.5"/>',
+ Sides:'<path d="M5 19C5 10 11 5 20 5c0 9-5 14-14 14z"/><path d="M5 19l8-8"/>',
+ 'Soups & salads':'<path d="M3 11h18a9 8 0 0 1-18 0z"/><path d="M8 8c0-1.2 1-1.3 1-2.5M13 8c0-1.2 1-1.3 1-2.5"/>',
+ Baking:'<path d="M5 12a4 4 0 0 1 1-8h12a4 4 0 0 1 1 8v8H5z"/><path d="M9 8l-1 3M13 8l-1 3M17 8l-1 3"/>',
+ Desserts:'<path d="M6 12h12l-2 8H8z"/><path d="M5 12a7 5.5 0 0 1 14 0"/><circle cx="12" cy="4.5" r="1.5"/>',
+ Snacks:'<circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="10" r="1"/><circle cx="14.5" cy="9" r="1"/><circle cx="13.5" cy="14.5" r="1"/><circle cx="9" cy="15" r=".8"/>',
+ Drinks:'<path d="M6 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M17 10h1a3 3 0 0 1 0 6h-1M9 3v2.5M13 3v2.5"/>',
+ '':'<path d="M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M16.5 21V3c-2.5 2-3 8 0 9"/>'};
+function kindOf(r){
+ if(r.category&&ICONS[r.category])return r.category;
+ const t=(r.title||'').toLowerCase();
+ return /soup|salad|stew|chowder|broth|chili|chilli/.test(t)?'Soups & salads'
+  :/cake|pie\b|brownie|pudding|dessert|tart|cheesecake|ice cream|fudge|crumble|cobbler/.test(t)?'Desserts'
+  :/bread|muffin|scone|loaf|biscuit|roll|bun\b|focaccia|bagel/.test(t)?'Baking'
+  :/cookie|bar\b|bars\b|dip\b|popcorn|snack|bites/.test(t)?'Snacks'
+  :/pancake|waffle|oat|granola|omelet|frittata|breakfast|french toast|egg/.test(t)?'Breakfast'
+  :/smoothie|lemonade|tea\b|coffee|latte|cocktail|punch|shake\b|drink/.test(t)?'Drinks'
+  :/beans|potato|rice|slaw|veg|greens|corn\b|carrot|broccoli/.test(t)?'Sides'
+  :/chicken|beef|pork|lamb|fish|salmon|pasta|spaghetti|lasagna|curry|taco|pizza|burger|steak|shrimp|casserole|traybake|roast/.test(t)?'Mains':'';
+}
+function pic(r){
+ if(okImg(r.img))return `<span class="pic"><img src="${r.img}" alt="" loading="lazy"></span>`;
+ const k=kindOf(r),tone=['Mains','Soups & salads','Drinks'].includes(k)?0:['Desserts','Snacks'].includes(k)?1:['Baking','Breakfast'].includes(k)?2:k==='Sides'?3:0;
+ return `<span class="pic t${tone}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></span>`;
+}
+/* a small square picture to keep with the recipe (about 15 KB) */
+async function thumb(src){
+ const url=typeof src==='string'?src:URL.createObjectURL(src);
+ try{
+  const im=new Image();im.src=url;await im.decode();
+  const w=im.naturalWidth,h=im.naturalHeight,side=Math.min(w,h),S=Math.min(240,side),c=document.createElement('canvas');
+  c.width=c.height=S;c.getContext('2d').drawImage(im,(w-side)/2,(h-side)/2,side,side,0,0,S,S);
+  const out=c.toDataURL('image/jpeg',.72);if(!okImg(out))throw 0;return out;
+ }finally{if(typeof src!=='string')URL.revokeObjectURL(url)}
+}
+let fetchPic=null; /* the standalone app sets this: fetches a web picture through the helper */
+
 $('#list').addEventListener('click',e=>{const b=e.target.closest('.rc');if(b){justSaved=false;open(b.dataset.id)}});
 $('#find').addEventListener('input',drawList);
 $('#tryEx').onclick=()=>{justSaved=false;open(EXAMPLE.id)};
@@ -557,7 +609,7 @@ function drawRec(){
  if(editing){drawEdit(r);return}
  $('#recBody').innerHTML=`
   ${r.example?'<span class="tag">Example recipe</span>':''}${justSaved?`<span class="saved">✓ Saved to your recipes${col?'':' on this phone'}</span>`:''}
-  <h2 class="rtitle">${esc(r.title)}</h2>
+  <div class="rhead">${okImg(r.img)?pic(r):''}<h2 class="rtitle">${esc(r.title)}</h2></div>
   <div class="meta"><span class="serv"><button type="button" id="sMinus" aria-label="Fewer servings">−</button><span>${servLabel(r)}</span><button type="button" id="sPlus" aria-label="More servings">+</button></span><label class="servset">or type <input id="sNum" type="number" inputmode="decimal" min="0.5" step="any" aria-label="${parseFloat(r.servings)?'How many servings':'How many times the amounts'}" placeholder="${parseFloat(r.servings)?esc(fmt(parseFloat(r.servings)*fac(r))):'2'}">${parseFloat(r.servings)?'':'×'}</label>${r.time?`<span>Time <b>${esc(r.time)}</b></span>`:''}<span><b>${r.ingredients.length}</b> ingredients</span><span><b>${r.steps.length}</b> steps</span></div>${fac(r)>1.01?'<p class="status hint batch">Bigger batch? Cook it in extra trays or pans for the same time. If it all goes in one bigger dish, it may need longer, so check it\u2019s done before you take it out.</p>':fac(r)<.99?'<p class="status hint batch">Smaller batch? It may be ready a little sooner, so start checking a few minutes early.</p>':''}
   <div class="row" style="margin-top:12px"><span class="status">Units</span><div class="seg small" role="group" aria-label="Units">${[['orig','As written'],['metric','Metric'],['us','US']].map(([k,n])=>`<button type="button" data-u="${k}" aria-selected="${units===k}">${n}</button>`).join('')}</div></div>
   ${(()=>{const pl=prepList(r);return pl.length?`<div class="prep"><b>Before you start</b><ul>${pl.map(p=>`<li>${esc(convText(p,units))}</li>`).join('')}</ul></div>`:''})()}
@@ -572,6 +624,7 @@ function drawRec(){
   ${r.example?'':(()=>{const c=r.cooked||[];return `<div class="mine">
    <div class="row"><button type="button" class="g fav" id="favBtn" aria-pressed="${!!r.fav}">${r.fav?'★ Favourite':'☆ Add to favourites'}</button>
     <span class="stars" role="group" aria-label="Your rating">${[1,2,3,4,5].map(n=>`<button type="button" data-rate="${n}" class="${(r.rating||0)>=n?'on':''}" aria-label="${n} star${n>1?'s':''}" aria-pressed="${r.rating===n}">★</button>`).join('')}</span></div>
+   <div class="row photorow"><b>Photo</b><label class="btnlike" for="picIn">${okImg(r.img)?'Change photo':'Add a photo'}</label><input type="file" id="picIn" accept="image/*" class="vh">${okImg(r.img)?'<button type="button" class="g" id="picDel">Remove photo</button>':''}<span class="status" id="picNote" aria-live="polite"></span></div>
    <div class="row"><label for="catSel"><b>Category</b></label><select id="catSel"><option value="">None</option>${CATS.map(k=>`<option${r.category===k?' selected':''}>${esc(k)}</option>`).join('')}</select></div>
    <div class="row"><span>${c.length?`Last made <b>${esc(ago(c[c.length-1]))}</b> · made ${c.length} time${c.length>1?'s':''}`:'Not made yet'}</span><button type="button" class="g" id="madeBtn">I made this today</button></div>
    <label for="notes"><b>Your notes</b></label><textarea id="notes" placeholder="e.g. less sugar next time, kids loved it">${esc(r.notes||'')}</textarea>
@@ -584,7 +637,15 @@ function drawRec(){
   const keep=ch=>put({...recipes.find(x=>x.id===r.id),...ch});
   $('#favBtn').onclick=()=>{keep({fav:!r.fav});drawRec()};
   $('#recBody .stars').addEventListener('click',e=>{const b=e.target.closest('[data-rate]');if(!b)return;const n=+b.dataset.rate;keep({rating:r.rating===n?0:n});drawRec()});
-  $('#catSel').onchange=e=>{keep({category:e.target.value})};
+  $('#catSel').onchange=e=>{keep({category:e.target.value});drawList()};
+  $('#picIn').onchange=async e=>{
+   const f=e.target.files[0];e.target.value='';if(!f)return;
+   const note=$('#picNote');note.textContent='Adding your photo…';
+   let img;try{img=await thumb(f)}catch(x){note.textContent='That photo couldn\u2019t be opened. Try a JPEG photo from your camera.';return}
+   const ok=await keep({img});
+   if(ok===true){drawRec();drawList()}else $('#picNote').textContent='Your phone\u2019s storage for Recipe box is full, so the photo wasn\u2019t kept.';
+  };
+  const pd=$('#picDel');if(pd)pd.onclick=()=>{const x={...recipes.find(y=>y.id===r.id)};delete x.img;put(x);drawRec();drawList()};
   $('#madeBtn').onclick=()=>{keep({cooked:[...(r.cooked||[]),Date.now()].slice(-50)});drawRec()};
   let nt=null;$('#notes').addEventListener('input',e=>{clearTimeout(nt);const v=e.target.value;$('#notesNote').textContent='';nt=setTimeout(()=>{keep({notes:v});$('#notesNote').textContent='Saved.'},700)});
  }
@@ -635,7 +696,9 @@ async function put(r){
  r=clean({...r,updated:Date.now()});
  const i=recipes.findIndex(x=>x.id===r.id);if(i>=0)recipes[i]=r;else recipes.push(r);
  if(gone[r.id]){delete gone[r.id];saveGone()}
- saveLocal();backup(r);
+ let ok=saveLocal();
+ if(!ok&&r.img){delete r.img;recipes[recipes.findIndex(x=>x.id===r.id)]=r;ok=saveLocal();backup(r);return ok?'nopic':false}
+ backup(r);return ok;
 }
 async function remove(id){
  recipes=recipes.filter(r=>r.id!==id);saveLocal();
@@ -845,7 +908,7 @@ $('#shopCopy').onclick=()=>{
    "Open from phone" can load it back. */
 function fileHTML(list,title){
  const data=JSON.stringify({app:'recipe-box',version:1,recipes:list.map(clean)}).replace(/</g,'\\u003c');
- const body=list.map(r=>`<article><h1>${esc(r.title)}</h1><p class="m">${[r.servings&&'Serves '+r.servings,r.time].filter(Boolean).map(esc).join(' · ')}</p>
+ const body=list.map(r=>`<article>${okImg(r.img)?`<img src="${r.img}" alt="" style="width:120px;height:120px;border-radius:16px;object-fit:cover;margin-top:24px">`:''}<h1>${esc(r.title)}</h1><p class="m">${[r.servings&&'Serves '+r.servings,r.time].filter(Boolean).map(esc).join(' · ')}</p>
 <h2>Ingredients</h2><ul>${r.ingredients.map(i=>`<li>${i.qty?`<b>${esc(i.qty)}</b> `:''}${esc(i.item)}</li>`).join('')}</ul>
 <h2>Method</h2><ol>${r.steps.map(s=>`<li>${esc(s.text)}</li>`).join('')}</ol>
 ${r.tips&&r.tips.length?`<h2>Tips</h2><ul>${r.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}</article>`).join('');
@@ -872,7 +935,7 @@ function readRecipes(text){
   return {id:/^[A-Za-z0-9_-]{1,60}$/.test(r.id)?r.id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
    title:String(r.title),servings:String(r.servings||''),time:String(r.time||''),ingredients:ings,
    steps:r.steps.map(s=>({text:String(s&&s.text||s||''),minutes:Number(s&&s.minutes)>0?Number(s.minutes):0,uses:Array.isArray(s&&s.uses)?s.uses.filter(n=>Number.isInteger(n)&&n>=0&&n<ings.length):[]})).filter(s=>s.text),
-   tips:Array.isArray(r.tips)?r.tips.map(String).slice(0,5):[],source:/^https:\/\//i.test(r.source||'')?String(r.source):'',updated:Number(r.updated)||0};
+   tips:Array.isArray(r.tips)?r.tips.map(String).slice(0,5):[],source:/^https:\/\//i.test(r.source||'')?String(r.source):'',...(okImg(r.img)?{img:r.img}:{}),updated:Number(r.updated)||0};
  });
 }
 $('#openFile').addEventListener('change',async e=>{
@@ -908,7 +971,7 @@ $('#addForm').addEventListener('submit',async e=>{
  if(isPhoto&&!canImages){st.className='status err';st.textContent='Reading photos isn\u2019t available here. Paste the recipe text instead.';return}
  btn.disabled=true;st.textContent=isPhoto?'Reading your photo…':isUrl?'Finding that recipe online…':'Tidying your recipe…';
  try{
-  let images=null;
+  let images=null,picUrl='';
   if(isPhoto){try{images=await Promise.all(photos.map(shrink))}catch(x){throw{message:'That photo couldn\u2019t be opened. Try a JPEG photo from your camera.'}}}
   const prompt=isPhoto
    ?`The attached photo${photos.length>1?'s show':' shows'} a recipe: a recipe card, cookbook page, handwritten note or screen. Read it carefully, including handwriting${photos.length>1?', and combine the photos in order into one recipe':''}. Where a word is unclear, use your best guess from cooking sense. If there is no recipe, return {"error":"I couldn't find a recipe in that photo. Try a clearer, brighter photo."}\n\n${SCHEMA}`
@@ -919,8 +982,8 @@ $('#addForm').addEventListener('submit',async e=>{
   if(isUrl&&VID.test(txt)){
    /* recipe video: the words under it first, then a recipe page it links to, then (YouTube) watch it */
    const so=await helper({action:'social',url:txt}).catch(e=>{throw ['blocked','bad_url'].includes(e&&e.code)?{}:e});
-   const cap=String(so.text||'').trim(),name=so.title?` called "${so.title}"`:'';
-   if(so.link){const pg=await helper({action:'page',url:so.link}).catch(()=>({}));if(pg.recipe&&pg.recipe.ingredients.length&&pg.recipe.steps.length)v=fromSchema(pg.recipe)}
+   const cap=String(so.text||'').trim(),name=so.title?` called "${so.title}"`:'';picUrl=so.image||'';
+   if(so.link){const pg=await helper({action:'page',url:so.link}).catch(()=>({}));if(pg.recipe&&pg.recipe.ingredients.length&&pg.recipe.steps.length){v=fromSchema(pg.recipe);picUrl=picUrl||pg.image||''}}
    if(!v&&cap.length>60&&/\d/.test(cap)){st.textContent='Reading the video’s description…';v=await sample.json(`Here are the words under a recipe video${name} (${txt}):
 <<<
 ${cap}
@@ -938,7 +1001,7 @@ ${cap.slice(0,3000)}
 ${SCHEMA}`,{video:txt})}
    if(!v||v.error)throw{};
   }else if(isUrl){
-   const pg=await helper({action:'page',url:txt}).catch(e=>{throw ['blocked','bad_url'].includes(e&&e.code)?{}:e});
+   const pg=await helper({action:'page',url:txt}).catch(e=>{throw ['blocked','bad_url'].includes(e&&e.code)?{}:e});picUrl=pg.image||'';
    if(pg.recipe&&pg.recipe.ingredients.length&&pg.recipe.steps.length)v=fromSchema(pg.recipe);
    else if(pg.text&&pg.text.length>200)v=await sample.json(`Here is the text of the recipe page ${txt}:\n<<<\n${pg.text}\n>>>\n\n${SCHEMA}`);
    else throw{};
@@ -950,6 +1013,7 @@ ${SCHEMA}`,{video:txt})}
    ingredients:ings,steps:v.steps.map(s=>({text:String(s.text||s),minutes:Number(s.minutes)>0&&Number(s.minutes)<1440?Number(s.minutes):0,timerName:String(s.timerName||'').slice(0,40),uses:Array.isArray(s.uses)?s.uses.filter(n=>Number.isInteger(n)&&n>=0&&n<ings.length):guess(String(s.text||s),ings)})).filter(s=>s.text),
    tips:Array.isArray(v.tips)?v.tips.map(String).slice(0,3):[],source:isUrl&&/^https:\/\//i.test(txt)?txt:(!isUrl&&!isPhoto?(vidSrc||(txt.match(/https:\/\/\S+/)||[''])[0].replace(/[)\].,]+$/,'')).match(VID)?.input||'':''),added:Date.now()};
   vidSrc='';
+  try{const src=images&&images[0]||(picUrl&&fetchPic?await Promise.race([fetchPic(picUrl),new Promise((_,no)=>setTimeout(no,15000))]):null);if(src)r.img=await thumb(src)}catch(x){}
   await put(r);
   $('#paste').value='';$('#link').value='';draft='';st.textContent='';
   if(isPhoto){photos=[];$('#photo').value='';$('#photoNote').textContent='Snap a recipe card, a cookbook page or a handwritten recipe.'}
@@ -1333,6 +1397,7 @@ sample.json=async function(prompt,opts){
  try{return JSON.parse(m[0])}catch(e){throw{message:'Couldn\u2019t make sense of that recipe. Try again.'}}
 };
 canImages=true;
+fetchPic=async u=>{const j=await helper({action:'img',url:u});if(!j.data)throw 0;return 'data:'+(j.mime||'image/jpeg')+';base64,'+j.data};
 
 /* recipe data that websites publish for Google: turned into a card with no AI */
 function isoTime(s){const m=String(s||'').match(/P(?:\d+D)?T?(?:(\d+)H)?(?:(\d+)M)?/i);if(!m||(!m[1]&&!m[2]))return '';const h=+(m[1]||0),n=+(m[2]||0);return (h?h+' hr'+(n?' ':''):'')+(n?n+' min':'')}
