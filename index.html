@@ -299,6 +299,8 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
 .kset select{min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);font-size:16px;background:transparent;color:inherit;min-width:200px}
 .kset .bigrow{display:flex;align-items:center;gap:10px;margin:0}
 .kset .bigrow input{width:22px;height:22px}
+.oneat .shopul label{cursor:copy}.oneat .shopul li{background:var(--leaf);border-radius:10px;padding-left:8px;padding-right:8px;margin-bottom:4px}
+.shopul li.copied label::after{content:' ✓ copied';font-size:.8em;color:var(--basilInk);font-weight:600}
 </style>
 </head>
 <body>
@@ -427,6 +429,8 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
    <div class="foot">
     <button type="button" class="p" id="shopSend">Send the list</button>
     <button type="button" class="g" id="shopCopy">Copy list</button>
+    <button type="button" class="g" id="shopPlain">Copy for store app</button>
+    <button type="button" class="g" id="shopOne" aria-pressed="false">One at a time</button>
     <button type="button" class="g" id="shopClearDone">Remove ticked</button>
     <button type="button" class="g" id="shopClearAll">Clear list</button>
     <span class="status" id="shopNote" aria-live="polite"></span>
@@ -1198,7 +1202,7 @@ function drawShop(){
  const items=extras.shop,left=items.filter(i=>!i.done).length;
  $('#shopSub').textContent=items.length?`${left} to get${items.length-left?`, ${items.length-left} ticked`:''}`:'';
  $('#shopList').innerHTML=items.length?AISLE_ORDER.map(a=>[a,items.filter(i=>(i.aisle||'Other')===a)]).filter(g=>g[1].length).map(([a,is])=>
-  `<h3 class="letter">${esc(a)}</h3><ul class="shopul">${is.map(i=>`<li class="${i.done?'got':''}"><input type="checkbox" id="s_${esc(i.id)}" data-sid="${esc(i.id)}"${i.done?' checked':''}><label for="s_${esc(i.id)}">${i.qty?`<b>${esc(i.qty)}</b> `:''}${esc(i.name)}${(h=>h?`<small class="buy">${esc(h)}</small>`:'')(buyHint(i.name,i.qty))}${i.from&&i.from.length?`<small>For ${esc(i.from.map(t=>t+(i.uses&&i.uses[t]>1?' \u00d7'+i.uses[t]:'')).join(', '))}</small>`:''}</label><button type="button" class="swap" data-staple="${esc(i.id)}" aria-label="I always have ${esc(i.name)}">Always have</button><button type="button" class="x" data-del="${esc(i.id)}" aria-label="Remove ${esc(i.name)}">×</button></li>`).join('')}</ul>`).join('')
+  `<h3 class="letter">${esc(a)}</h3><ul class="shopul">${is.map(i=>`<li class="${i.done?'got':''}${copiedIds.has(i.id)?' copied':''}"><input type="checkbox" id="s_${esc(i.id)}" data-sid="${esc(i.id)}"${i.done?' checked':''}><label for="s_${esc(i.id)}">${i.qty?`<b>${esc(i.qty)}</b> `:''}${esc(i.name)}${(h=>h?`<small class="buy">${esc(h)}</small>`:'')(buyHint(i.name,i.qty))}${i.from&&i.from.length?`<small>For ${esc(i.from.map(t=>t+(i.uses&&i.uses[t]>1?' \u00d7'+i.uses[t]:'')).join(', '))}</small>`:''}</label><button type="button" class="swap" data-staple="${esc(i.id)}" aria-label="I always have ${esc(i.name)}">Always have</button><button type="button" class="x" data-del="${esc(i.id)}" aria-label="Remove ${esc(i.name)}">×</button></li>`).join('')}</ul>`).join('')
   :'<p class="empty">Your list is empty. Open a recipe and tap Add to shopping list, or type an item above.</p>';
  drawShopCount();
 }
@@ -1297,6 +1301,22 @@ $('#shopSend').onclick=async()=>{
  if(navigator.share){try{await navigator.share({title:'Shopping list',text});$('#shopNote').textContent='';return}catch(e){if(e&&e.name==='AbortError')return}}
  try{await navigator.clipboard.writeText(text);$('#shopNote').textContent='Copied. Open your messages, paste it and send.'}catch(x){$('#shopNote').textContent='Sending isn\u2019t available here. Use Copy list instead.'}
 };
+/* for store apps: their search boxes want plain names, one at a time */
+const storeName=n=>String(n).replace(/\s*\(.*?\)/g,'').split(',')[0].replace(/^((fresh|large|small|medium|chopped|sliced|diced|minced|grated|shredded|softened|melted|prepared|store[- ]bought|ready[- ]made|homemade|good[- ]quality)\s+)+/i,'').trim();
+const copiedIds=new Set();let oneMode=false;
+const copyTxt=t=>navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject();
+$('#shopPlain').onclick=()=>{
+ const names=[...new Set(AISLE_ORDER.flatMap(a=>extras.shop.filter(i=>!i.done&&(i.aisle||'Other')===a).map(i=>storeName(i.name))))].filter(Boolean);
+ if(!names.length){$('#shopNote').textContent='Nothing left to copy.';return}
+ copyTxt(names.join('\n')).then(()=>$('#shopNote').textContent=`Copied ${names.length} item${names.length>1?'s':''}, one per line, no amounts. Paste into your store app's list or notes. If its search only takes one at a time, use One at a time.`,()=>$('#shopNote').textContent='Couldn\u2019t copy here.');
+};
+$('#shopOne').onclick=e=>{oneMode=!oneMode;e.currentTarget.setAttribute('aria-pressed',oneMode);e.currentTarget.classList.toggle('p',oneMode);e.currentTarget.classList.toggle('g',!oneMode);
+ document.body.classList.toggle('oneat',oneMode);
+ $('#shopNote').textContent=oneMode?'Tap an item to copy its name, then paste it into your store app\u2019s search. Tick the box once it\u2019s in your cart.':''};
+/* in one-at-a-time mode, tapping the words copies instead of ticking */
+$('#shopList').addEventListener('click',e=>{if(!oneMode)return;const lab=e.target.closest('.shopul label');if(!lab)return;e.preventDefault();
+ const id=lab.getAttribute('for').slice(2),it=extras.shop.find(x=>x.id===id);if(!it)return;const n=storeName(it.name);
+ copyTxt(n).then(()=>{copiedIds.add(id);lab.closest('li').classList.add('copied');$('#shopNote').textContent=`Copied "${n}". Paste it into your store app\u2019s search.`},()=>$('#shopNote').textContent='Couldn\u2019t copy here.')},true);
 $('#shopCopy').onclick=()=>{
  const text=AISLE_ORDER.map(a=>[a,extras.shop.filter(i=>!i.done&&(i.aisle||'Other')===a)]).filter(g=>g[1].length).map(([a,is])=>a+'\n'+is.map(i=>{const h=buyHint(i.name,i.qty);return '- '+(i.qty?i.qty+' ':'')+i.name+(h?' ('+h+')':'')}).join('\n')).join('\n\n');
  if(!text){$('#shopNote').textContent='Nothing left to copy.';return}
