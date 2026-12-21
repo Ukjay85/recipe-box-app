@@ -1419,6 +1419,7 @@ function spokenStep(){
 }
 function go(d){
  const r=cur();if(!r)return;
+ held=null;
  if(step>=r.steps.length&&d>0){exitCook(true);return}
  step=Math.max(0,Math.min(r.steps.length,step+d));
  {const m=ingState(r);m.at=step;if(d<0)for(const i of (r.steps[step].uses||[]))delete m.hand[i]}
@@ -1773,10 +1774,10 @@ function hear(text,final,seg){
  /* while she talks, only "pause" / "stop" get through, and only if she isn't saying that word herself */
  if(speaking||Date.now()<quietUntil){
   const cmdLike=t2=>{const hh=CMDS.find(([re])=>re.test(t2));return hh&&hh[1]!=='timer'&&wordsOf(t2).length<=4};
-  const qm=t.match(/\bhow (much|many|long)\b.*$/)||t.match(/\b(how|what's|whats|what|when|where|which|why|can|could|should|do i|does it|is it|are they)\b.*$/);
+  const qm=t.match(/\bhow (much|many)\b.*$/);
   if(!fired&&qm&&!cmdLike(qm[0].trim())&&!$('#cook').classList.contains('hidden')){
-   const near=wordsOf(saidText),mine=wordsOf(qm[0]).filter(w=>!near.includes(w));
-   if(mine.length&&(mine.length>=2||/^how (much|many)/.test(qm[0]))){clearTimeout(askT);const q=qm[0].trim(),ws_=words;
+   const near=wordsOf((saidParts[saidIdx-1]||'')+' '+saidParts.slice(saidIdx).join(' ')+' '+saidText),mine=wordsOf(qm[0]).filter(w=>!near.includes(w));
+   if(mine.length&&mine.length/wordsOf(qm[0]).length>=.4){clearTimeout(askT);const q=qm[0].trim(),ws_=words;
     askT=setTimeout(()=>{if(fired)return;fired=true;firedAt=ws_.length;firedWords=ws_.join(' ');const rest=speaking?saidParts.slice(saidIdx).join(' ').trim():'';hush();if(rest)held={tids:[],rest};showHeard(q);ask(q)},700)}
    done();return}
   if(!fired&&XTIMER.test(t)&&!$('#cook').classList.contains('hidden')){const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText));
@@ -1785,7 +1786,7 @@ function hear(text,final,seg){
    const ok=h&&(h[1]!=='start'||step<0||held||timers.some(x=>x.ready));
    const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText)),own=h&&wordsOf(tail.match(h[0])[0]).every(w=>near.includes(w));
    if(ok&&!own&&h[1]==='repeat'&&speaking&&step>=0){fired=true;firedAt=words.length;firedWords=words.join(' ');showHeard(tail.match(h[0])[0]);const again=saidParts.slice(saidIdx).join(' ').trim();hush();say(again||spokenStep())}
-   else if(ok&&!own){showHeard(tail.match(h[0])[0]);fired=true;firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
+   else if(ok&&!own){lastHeard=t;showHeard(tail.match(h[0])[0]);fired=true;firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
   done();return}
  if(echo(final?t:tail)){done();return}
  /* serving changes, new timers and questions wait for the whole phrase */
@@ -1815,6 +1816,7 @@ function run0(c){
   say((c==='normalspeed'?'Okay, back to normal speed. ':`Okay, a little ${c}. `)+prev);return}
  if(c==='hold'&&held){hush();say('Okay, I\u2019ll wait.');return}
  if(c==='hold'){const was=speaking;hush();const run_=timers.filter(t=>!t.ring&&!t.paused),t=run_[0];run_.forEach(x=>tTap(x.id,'p'));held={tids:run_.map(x=>x.id),rest:was?saidParts.slice(saidIdx).filter(x=>!/^\s*(I've started the|Your .* timer for .* is ready)/.test(x)).join(' ').trim():''};say(t?`Okay, I\u2019ve stopped the timer${run_.length>1?'s':''} too. I\u2019ll wait.`:'Okay, I\u2019ll wait.');$('#heard').textContent='Paused. Say continue when you\u2019re ready.';return}
+ if(held&&c==='next'&&!/\b(continue|resume|carry on|keep going|go on|go ahead)\b/.test(lastHeard||'')){const h=held;held=null;timers.filter(x=>(h.tids||[]).includes(x.id)&&x.paused).forEach(x=>tTap(x.id,'p'));go(1);return}
  if(held&&(c==='next'||c==='start')){const h=held;held=null;const back=timers.filter(x=>(h.tids||[]).includes(x.id)&&x.paused);back.forEach(x=>tTap(x.id,'p'));const t=back[0];if(step<0)go(1);else say((t?(back.length>1?'Okay, your timers are running again. ':`Okay, the timer is running again with ${clock(t.left)} to go. `):'Okay. ')+h.rest);return}
  held=null;
  if(c==='start'){if(step<0){go(1);return}
