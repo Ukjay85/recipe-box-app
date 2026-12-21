@@ -146,6 +146,10 @@ button.small{min-height:34px;padding:4px 12px;font-size:14px;margin-left:6px;ver
 .day.today h3{color:var(--basilInk)}
 .day ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .day li{display:flex;align-items:center;gap:2px;background:var(--leaf);border-radius:99px;padding-left:14px;font-weight:600}
+.day ul.planned{flex-direction:column;flex-wrap:nowrap;gap:12px}.day ul.planned li{display:block;background:none;padding:0;font-weight:400}
+.pl-top{display:inline-flex;align-items:center;gap:2px;background:var(--leaf);border-radius:99px;padding-left:14px;font-weight:600;max-width:100%}
+.pl-time{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 0 0 4px;color:var(--soft);font-size:15px}.pl-when b{color:var(--ink)}
+.linkish{background:none;border:0;padding:0;min-height:40px;color:var(--ink);text-decoration:underline;font:inherit;cursor:pointer}
 .day li button.open{background:transparent;padding:6px 0;min-height:40px;font-weight:600}
 .day select{font:inherit;font-size:16px;min-height:44px;border-radius:12px;border:1.5px dashed var(--line);padding:8px;background:var(--bg);color:var(--ink);max-width:100%}
 .match{background:var(--card);border-radius:16px;padding:14px 16px;margin-top:12px;display:grid;gap:6px}
@@ -1058,20 +1062,30 @@ $('#shopClearDone').onclick=()=>{const n=extras.shop.filter(i=>i.done).length,sn
 extras.plan=extras.plan||{};
 const dkey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 function weekDays(){const out=[],d=new Date();d.setHours(12,0,0,0);for(let i=0;i<7;i++){out.push(new Date(d));d.setDate(d.getDate()+1)}return out}
+/* Each planned recipe: ready by when, so start when. Dinners start out at your usual dinner time; the rest wait for you to pick. */
+extras.when=extras.when||{};
+const whenOf=(k,r)=>{const w=extras.when[k+'|'+r.id];return w!=null?w:NOTDINNER.includes(r.category)?'':readyAt};
+const fmtMins=m=>m>=60?`${Math.floor(m/60)} hr${m%60?' '+m%60+' min':''}`:`${m} min`;
+function planTimes(k,r){
+ const w=whenOf(k,r),m=totalMins(r),key=esc(k+'|'+r.id),inp=`<label class="readyby"><span>Ready by</span><input type="time" data-when="${key}" value="${esc(w)}" aria-label="Ready by, ${esc(r.title)}"></label>`;
+ if(!m)return `<div class="pl-time">${inp}<button type="button" class="linkish" data-open="${esc(r.id)}">Add how long it takes</button></div>`;
+ if(!w)return `<div class="pl-time">${inp}<span>Takes ${fmtMins(m)}. Pick a time to see when to start.</span></div>`;
+ const [hh,mm]=w.split(':').map(Number),end=new Date(k+'T00:00:00');end.setHours(hh,mm||0,0,0);const start=new Date(end-m*6e4),late=k===dkey(new Date())&&start<Date.now()&&end>Date.now();
+ return `<div class="pl-time">${inp}<span class="pl-when">Start <b>${hhmm(start)}</b>${dkey(start)!==k?' the day before':''} · Done <b>${hhmm(end)}</b></span>${late?'<span style="color:var(--tom)">That start is already past, so it will be a little late.</span>':''}</div>`}
 function drawPlan(){
  const today=dkey(new Date()),keys=weekDays().map(dkey);
  for(const k of Object.keys(extras.plan))if(k<today)delete extras.plan[k];
+ for(const k of Object.keys(extras.when))if(k.slice(0,10)<today)delete extras.when[k];
  const rs=all().filter(r=>!r.example);
  $('#days').innerHTML=weekDays().map((d,n)=>{const k=keys[n],ids=(extras.plan[k]||[]).filter(byId);
   return `<div class="day${n===0?' today':''}"><h3>${n===0?'Today':n===1?'Tomorrow':d.toLocaleDateString(undefined,{weekday:'long'})} <span class="status">${esc(d.toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</span></h3>
-  ${ids.length?`<ul>${ids.map(id=>`<li><button type="button" class="open" data-open="${esc(id)}">${esc(byId(id).title)}</button><button type="button" class="x" data-unplan="${esc(k)}|${esc(id)}" aria-label="Remove ${esc(byId(id).title)}">×</button></li>`).join('')}</ul>`:''}
-  ${n===0&&ids.length&&ids.some(id=>totalMins(byId(id)))?`<div class="readyby"><label for="planReady">Ready by</label><input type="time" id="planReady" value="${esc(readyAt)}"><span id="planOut">${startPlan(ids.map(byId))}</span></div>`:''}
+  ${ids.length?`<ul class="planned">${ids.map(id=>`<li><div class="pl-top"><button type="button" class="open" data-open="${esc(id)}">${esc(byId(id).title)}</button><button type="button" class="x" data-unplan="${esc(k)}|${esc(id)}" aria-label="Remove ${esc(byId(id).title)}">×</button></div>${planTimes(k,byId(id))}</li>`).join('')}</ul>`:''}
   ${rs.length?`<select data-day="${esc(k)}" aria-label="Add a recipe"><option value="">+ Add a recipe</option>${rs.map(r=>`<option value="${esc(r.id)}">${esc(r.title)}</option>`).join('')}</select>`:'<span class="status">Save a recipe first.</span>'}</div>`}).join('');
 }
-$('#days').addEventListener('change',e=>{if(e.target.id==='planReady'){readyAt=e.target.value||'18:00';try{localStorage.setItem('recipebox.readyAt',readyAt)}catch(x){}drawPlan();return}const k=e.target.dataset.day;if(!k||!e.target.value)return;const l=extras.plan[k]=extras.plan[k]||[];if(!l.includes(e.target.value))l.push(e.target.value);saveExtras();drawPlan()});
+$('#days').addEventListener('change',e=>{if(e.target.dataset.when){extras.when[e.target.dataset.when]=e.target.value||'';saveExtras();drawPlan();return}const k=e.target.dataset.day;if(!k||!e.target.value)return;const l=extras.plan[k]=extras.plan[k]||[];if(!l.includes(e.target.value))l.push(e.target.value);saveExtras();drawPlan()});
 $('#days').addEventListener('click',e=>{
  const o=e.target.closest('[data-open]');if(o){open(o.dataset.open);return}
- const x=e.target.closest('[data-unplan]');if(!x)return;const [k,id]=x.dataset.unplan.split('|');extras.plan[k]=(extras.plan[k]||[]).filter(i=>i!==id);if(!extras.plan[k].length)delete extras.plan[k];saveExtras();drawPlan()});
+ const x=e.target.closest('[data-unplan]');if(!x)return;const [k,id]=x.dataset.unplan.split('|');extras.plan[k]=(extras.plan[k]||[]).filter(i=>i!==id);if(!extras.plan[k].length)delete extras.plan[k];delete extras.when[k+'|'+id];saveExtras();drawPlan()});
 $('#planShop').onclick=()=>{
  const ids=weekDays().map(dkey).flatMap(k=>extras.plan[k]||[]).filter(byId);
  if(!ids.length){$('#planNote').textContent='Nothing planned yet.';return}
