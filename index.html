@@ -1374,7 +1374,7 @@ function ingUsed(r,i){const m=ingMark[r.id];if(!m)return false;if(i in m.hand)re
  const upto=Math.min(m.at,r.steps.length);for(let k=0;k<upto;k++)if((r.steps[k].uses||[]).includes(i))return true;return false}
 function ingFlip(r,i){const m=ingState(r);m.hand[i]=!ingUsed(r,i)}
 function allIngList(r){const n=r.ingredients.filter((_,i)=>ingUsed(r,i)).length;
- return `<details class="allIng" id="cAll"${allIngOpen?' open':''}><summary>All ingredients <span>(${n} of ${r.ingredients.length} used)</span></summary><ul>${r.ingredients.map((x,i)=>`<li data-ing="${i}" class="${ingUsed(r,i)?'got':''}" role="checkbox" aria-checked="${ingUsed(r,i)}">${esc(ingText(r,x))}</li>`).join('')}</ul></details>`}
+ return `<details class="allIng" id="cAll"${allIngOpen?' open':''}><summary>All ingredients <span>(${n} of ${r.ingredients.length} used)</span></summary><ul>${r.ingredients.map((x,i)=>`<li data-ing="${i}" class="${ingUsed(r,i)?'got':''}" role="checkbox" aria-checked="${ingUsed(r,i)}">${esc(noNote(ingText(r,x)))}</li>`).join('')}</ul></details>`}
 let allIngOpen=false;
 function drawStep(){
  const r=cur(),n=r.steps.length;
@@ -1385,7 +1385,7 @@ function drawStep(){
   const pl=prepList(r);
   const tl=toolsOf(r);
   ingState(r);
-  $('#cNeed').innerHTML=(pl.length?`<b>Before you start</b><ul>${pl.map(p=>`<li>${esc(convText(p,units))}</li>`).join('')}</ul><br>`:'')+(tl.length?`<b>Pans and tools</b><ul>${tl.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><br>`:'')+`<b>Everything you will need</b> <span class="taphint">Tap one to cross it out.</span><ul>${r.ingredients.map((x,i)=>`<li data-ing="${i}" class="${ingUsed(r,i)?'got':''}" role="checkbox" aria-checked="${ingUsed(r,i)}">${esc(ingText(r,x))}</li>`).join('')}</ul>`;
+  $('#cNeed').innerHTML=(pl.length?`<b>Before you start</b><ul>${pl.map(p=>`<li>${esc(convText(p,units))}</li>`).join('')}</ul><br>`:'')+(tl.length?`<b>Pans and tools</b><ul>${tl.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><br>`:'')+`<b>Everything you will need</b> <span class="taphint">Tap one to cross it out.</span><ul>${r.ingredients.map((x,i)=>`<li data-ing="${i}" class="${ingUsed(r,i)?'got':''}" role="checkbox" aria-checked="${ingUsed(r,i)}">${esc(noNote(ingText(r,x)))}</li>`).join('')}</ul>`;
   $('#cNext').textContent='Start';
  }else if(step>=n){
   $('#cNum').textContent='All done';
@@ -1396,16 +1396,20 @@ function drawStep(){
   const s=r.steps[step],u=(s.uses||[]).map(i=>r.ingredients[i]).filter(Boolean);
   $('#cNum').textContent=`Step ${step+1} of ${n}`;
   $('#cText').textContent=stepText(r,s);
-  $('#cNeed').innerHTML=(u.length?`<b>You'll need</b><ul>${(s.uses||[]).filter(i=>r.ingredients[i]).map(i=>`<li data-ing="${i}" class="${ingUsed(r,i)?'got':''}" role="checkbox" aria-checked="${ingUsed(r,i)}">${esc(ingText(r,r.ingredients[i]))}</li>`).join('')}</ul>`:'<b>You\'ll need</b><ul><li>No new ingredients</li></ul>')+allIngList(r);
+  $('#cNeed').innerHTML=(u.length?`<b>You'll need</b><ul>${(s.uses||[]).filter(i=>r.ingredients[i]).map(i=>`<li data-ing="${i}" class="${ingUsed(r,i)?'got':''}" role="checkbox" aria-checked="${ingUsed(r,i)}">${esc(noNote(ingText(r,r.ingredients[i])))}</li>`).join('')}</ul>`:'<b>You\'ll need</b><ul><li>No new ingredients</li></ul>')+allIngList(r);
   $('#cNext').textContent=step===n-1?'Done':'Done · next';
  }
  $('#cBack').disabled=step<0;
 }
+/* cooking screen: drop notes like "(see recipe on taste.com.au)" */
+const noNote=t=>String(t).replace(/\s*\((?:[^)]*\b(?:see|recipe|page|com|au|www|http|note)\b[^)]*)\)/gi,'').trim();
+const sayIng=(r,i)=>(i.qty?iq(r,i)+' ':'')+i.item.split(',')[0].replace(/\s*\(.*?\)/g,'').trim();
 function spokenStep(){
  const r=cur(),n=r.steps.length;
  if(step>=n)return 'That was the last step. Enjoy your meal!';
- const s=r.steps[step],u=(s.uses||[]).map(i=>r.ingredients[i]).filter(Boolean);
- return `Step ${step+1} of ${n}. `+(u.length?`You'll need: ${u.map(i=>(i.qty?iq(r,i)+' ':'')+i.item.split(',')[0]).join('. ')}. `:'')+stepText(r,s)+(step===n-1?' That is the last step.':'');
+ /* say each ingredient once: skip ones an earlier step already used */
+ const s=r.steps[step],u=(s.uses||[]).filter(i=>!r.steps.slice(0,step).some(p=>(p.uses||[]).includes(i))).map(i=>r.ingredients[i]).filter(Boolean);
+ return `Step ${step+1} of ${n}. `+(u.length?`You'll need: ${u.map(i=>sayIng(r,i)).join('. ')}. `:'')+stepText(r,s)+(step===n-1?' That is the last step.':'');
 }
 function go(d){
  const r=cur();if(!r)return;
@@ -1441,7 +1445,7 @@ const timers=[];let actx=null;
 /* a timer starts by itself only for real cooking time: in the oven, on the stove, in the pot.
    Mixing, whisking, chilling or resting for a few minutes gets no timer (say "set a timer" for one). */
 const COOKW=/\b(bake[sd]?|baking|roast\w*|simmer\w*|boil\w*|cook\w*|fry|fries|fried|frying|saut[eé]\w*|sear\w*|grill\w*|broil\w*|braise\w*|steam\w*|poach\w*|toast\w*|brown\w*|caramel\w*|reduce\w*|air[- ]fry\w*|slow cook\w*|pressure cook\w*|oven|stove|skillet|pan|pot)\b/i;
-const NOTCOOK=/\b(mix|mixing|whisk\w*|beat\w*|stir in|knead\w*|blend\w*|chill\w*|refrigerat\w*|fridge|freez\w*|rest\w*|marinat\w*|soak\w*|rise|proof\w*|cool\w*|set aside|stand)\b/i;
+const NOTCOOK=/\b(mix|mixing|whisk\w*|beat\w*|stir in|knead\w*|blend\w*|chill\w*|refrigerat\w*|fridge|freez\w*|rest(?!\s+of)\w*|marinat\w*|soak\w*|rise|proof\w*|cool\w*|set aside|stand)\b/i;
 /* a step with two cooking times ("roast the chicken 40 minutes and the potatoes 30", "bake 25 minutes, then broil for 3")
    gives one timer for each, named for its food */
 const NOTFOOD=/^(it|them|this|that|everything|all|mixture|the mixture|batter|dough|pan|tray|dish|oven|lid|heat|top|side|sides|other side|uncovered|covered|more|another|until|for|about|in|on)$/i;
@@ -1461,6 +1465,7 @@ function cookTimers(s){
   let food='';const before=p.slice(0,m.index);
   const f=before.match(/\b(?:bake|roast|fry|simmer|boil|grill|cook|steam|broil|sear|saut[eé]|braise|poach|toast|brown)\w*\s+(?:the\s+|your\s+)?([a-z][a-z ]{1,24}?)\s*(?:,|\bfor\b|\bin\b|\bat\b|\bon\b|\bover\b|\buntil\b|\babout\b|$)/i)||before.match(/^(?:and\s+)?(?:then\s+)?(?:the\s+|your\s+)([a-z][a-z ]{1,24}?)\s*(?:for\s+|about\s+)?$/i);
   if(f&&!NOTFOOD.test(f[1].trim()))food=f[1].trim().replace(/\s+(for|in|at|on)$/i,'');
+  food=food.replace(/^(?:(?:a|one|another|the other|the|remaining|rest of the|half(?: of)?|a half of|a third of|a quarter of|third of|quarter of|some(?: of)?|all(?: of)?|the rest of)\s+)+(?:the\s+)?/i,'').replace(/^(?:batch(?:es)? of|half|third|quarter)\s+(?:the\s+)?/i,'').trim();
   /* "cook for 2 mins or until the butter melts" -> Butter · Melting */
   let v2='';const u=p.slice(m.index).match(/\buntil (?:the |your |it |they )?(?:([a-z]+(?: [a-z]+)?) )?(melts?|brown(?:s|ed)?|soften(?:s|ed)?|thicken(?:s|ed)?|wilt(?:s|ed)?|crisp(?:s|y)?|caramelize[sd]?|caramelise[sd]?|boils?|bubbl(?:es|y)|golden|tender|reduce[sd]?|set|float)\b/i);
   if(u){if(!food&&u[1]&&!/^(it|they|is|are|has|have|just|nicely|lightly)$/i.test(u[1])&&!NOTFOOD.test(u[1]))food=u[1].replace(/\s+(is|are|has|have|just)$/i,'');
@@ -1813,7 +1818,7 @@ function run0(c){
  if(c==='next'){go(1);return}
  if(c==='repeat'){if(step<0)go(1);else say(spokenStep());return}
  if(c==='back'){if(step>0)go(-1);else if(step===0)say('This is the first step. '+spokenStep());return}
- if(c==='ing'){say('You will need: '+r.ingredients.map(i=>(i.qty?iq(r,i)+' ':'')+i.item.split(',')[0]).join('. ')+'.');return}
+ if(c==='ing'){say('You will need: '+r.ingredients.map(i=>sayIng(r,i)).join('. ')+'.');return}
  if(c==='serv'){
   const t=lastHeard,m=t.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\b/),words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12};
   if(/\bdouble\b/.test(t))scale[r.id]=fac(r)*2;else if(/\b(half|halve)\b/.test(t))scale[r.id]=fac(r)/2;else if(m)setServ(r,+m[1]||words[m[1]]);else return;
