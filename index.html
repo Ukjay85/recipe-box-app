@@ -68,6 +68,10 @@ button.small{min-height:38px;padding:6px 14px;font-size:15px}
 .pannote{flex-basis:100%;color:var(--ink)}
 :root.big{zoom:1.18;--soft:var(--ink)}:root.big .status{opacity:1}
 .tready{margin:0 0 6px;font-weight:700}
+.need li[data-ing]{cursor:pointer}.need li.got{text-decoration:line-through;opacity:.6}
+.allIng{margin-top:12px}.allIng summary{cursor:pointer;font-weight:700;padding:6px 0}.allIng summary span{font-weight:400;opacity:.8}
+.undo{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:14px;background:#18201b;color:#fff;border-radius:16px;padding:10px 10px 10px 18px;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:calc(100% - 32px)}
+.undo button{background:#fff;color:#18201b;min-height:42px;padding:6px 16px}
 .blockhelp{background:var(--bg);border:2px solid var(--tom);border-radius:14px;padding:14px 16px;display:grid;gap:8px}
 .blockhelp b{font-size:17px}.blockhelp ol{margin:0;padding-left:22px;display:grid;gap:6px}
 .blockhelp a,.blockhelp button{justify-self:start}
@@ -422,7 +426,7 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
    <label for="vSel">Reading voice</label>
    <select id="vSel"></select>
    <label for="vRate">Speed</label>
-   <input type="range" id="vRate" min="0.7" max="1.3" step="0.05" value="0.92">
+   <input type="range" id="vRate" min="0.6" max="1.5" step="0.01" value="0.92">
    <button id="vTry" type="button" class="p">Try it</button>
   </div>
   <div class="prog"><i id="cProg"></i></div>
@@ -443,7 +447,7 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
   <div class="answer hidden" id="answer" aria-live="polite"></div>
   <div class="mic" id="mic"><span class="dot"></span><span id="micText">Microphone off</span><button id="micBtn" type="button" class="hidden">Listen</button></div>
   <div class="heard" id="heard"></div>
-  <details class="say"><summary>Voice commands</summary><p>Say <b>start</b>, <b>done</b> or <b>continue</b>, <b>repeat</b>, <b>back</b>, or <b>ingredients</b>. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. On oven and stove steps a timer gets ready by itself; say <b>start</b> once the pan is in. Say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Several timers can run at once; say <b>"cancel the rice timer"</b> to stop one by name.</p></details>
+  <details class="say"><summary>Voice commands</summary><p>Say <b>start</b>, <b>done</b> or <b>continue</b>, <b>repeat</b>, <b>back</b>, or <b>ingredients</b>. Say <b>talk slower</b>, <b>talk faster</b> or <b>normal speed</b> to change how fast she reads. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. On oven and stove steps a timer gets ready by itself; say <b>start</b> once the pan is in. Say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Several timers can run at once; say <b>"cancel the rice timer"</b> to stop one by name.</p></details>
   <div class="cbtns">
    <button id="cBack" type="button">Back</button>
    <button id="cRep" type="button">Repeat</button>
@@ -507,7 +511,9 @@ function ago(t){
 }
 function drawChips(){
  const cats=CATS.filter(c=>recipes.some(r=>r.category===c));
- const opts=[['all','All'],...(recipes.some(r=>r.fav)?[['fav','★ Favourites']]:[]),...cats.map(c=>['c:'+c,c])];
+ const mine=recipes.filter(r=>!r.example);
+ const opts=[['all','All'],...(mine.some(r=>r.fav)?[['fav','★ Favourites']]:[]),...(mine.some(r=>(r.cooked||[]).length)?[['recent','Recently cooked']]:[]),
+  ...(mine.some(r=>{const m=totalMins(r);return m&&m<=30})?[['t30','Under 30 min']]:[]),...(mine.some(r=>{const m=totalMins(r);return m>30&&m<=60})?[['t60','Under 1 hour']]:[]),...cats.map(c=>['c:'+c,c])];
  if(!opts.some(o=>o[0]===filter))filter='all';
  $('#chips').innerHTML=opts.length>1?opts.map(([k,n])=>`<button type="button" data-f="${esc(k)}" aria-pressed="${filter===k}">${esc(n)}</button>`).join(''):'';
 }
@@ -630,16 +636,29 @@ async function sendRecipe(r){
   note.textContent='Saved the recipe card picture. Send it from your photos or Downloads.';
  }catch(e){if(e&&e.name==='AbortError')return;console.warn('send recipe',e);try{await navigator.clipboard.writeText(text);note.textContent='Copied the recipe. Paste it into a message.'}catch(x){note.textContent='Sending isn\u2019t available here.'}}
 }
+/* Undo: a bar for a few seconds after anything is deleted or cleared */
+let undoT=0;
+function offerUndo(msg,fn){
+ let b=$('#undoBar');if(!b){b=document.createElement('div');b.id='undoBar';b.className='undo';b.setAttribute('role','status');document.body.appendChild(b)}
+ b.innerHTML=`<span>${esc(msg)}</span><button type="button">Undo</button>`;b.classList.remove('hidden');
+ b.querySelector('button').onclick=()=>{clearTimeout(undoT);b.classList.add('hidden');fn()};
+ clearTimeout(undoT);undoT=setTimeout(()=>b.classList.add('hidden'),8000);
+}
+const shopSnap=()=>JSON.parse(JSON.stringify({shop:extras.shop,staples:extras.staples||[]}));
+const shopBack=sn=>()=>{extras.shop=sn.shop;extras.staples=sn.staples;saveExtras();drawShop();drawKitchen();$('#shopNote').textContent='Put back.'};
 function drawList(){
  drawChips();
  const q=$('#find').value.trim().toLowerCase();
  const rs=all().filter(r=>!q||(r.title+' '+r.ingredients.map(i=>i.item).join(' ')+' '+(r.notes||'')+' '+(r.category||'')).toLowerCase().includes(q))
-  .filter(r=>filter==='all'||(filter==='fav'?r.fav:r.category===filter.slice(2)))
+  .filter(r=>{const m=totalMins(r);return filter==='all'||(filter==='fav'?r.fav:filter==='recent'?(r.cooked||[]).length:filter==='t30'?m&&m<=30:filter==='t60'?m&&m<=60:r.category===filter.slice(2))})
   .filter(r=>!r.example);
+ const lastMade=r=>Math.max(0,...(r.cooked||[]));
+ if(filter==='recent')rs.sort((a,b)=>lastMade(b)-lastMade(a)),rs.splice(10);
  const n=recipes.length;
  $('#count').textContent=n?`${n} recipe${n>1?'s':''}, A\u2013Z`:'None saved yet';$('#tryEx').classList.toggle('hidden',n>0);$('#dinnerBtn').classList.toggle('hidden',recipes.filter(r=>!r.example).length<2);
  let last='';
  $('#list').innerHTML=rs.length?rs.map(r=>{
+  if(filter==='recent')return card(r);
   const L=(sortKey(r.title)[0]||'#').toUpperCase().replace(/[^A-Z]/,'#');
   const head=L!==last?`<h3 class="letter">${esc(L)}</h3>`:'';last=L;
   return head+card(r)}).join(''):`<p class="empty">${n?'No recipes match that search.':'No recipes yet. Paste one above, or tap <b>Try example</b> to see how it works.'}</p>`;
@@ -696,7 +715,7 @@ $('#tryEx').onclick=()=>{justSaved=false;open(EXAMPLE.id)};
 /* ---------- recipe card ---------- */
 function open(id){curId=id;editing=false;show('rec');drawRec();scrollTo(0,0)}
 function show(v){
- view=v;for(const s of ['lib','rec','shop','plan','fridge'])$('#'+s).classList.toggle('hidden',v!==s);
+ view=v;{const ub=$('#undoBar');if(ub&&!/^Deleted /.test(ub.textContent))ub.classList.add('hidden')}for(const s of ['lib','rec','shop','plan','fridge'])$('#'+s).classList.toggle('hidden',v!==s);
  const tab=v==='rec'?'lib':v;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===tab?'page':'false'));
  if(v==='shop')drawShop();
  if(v==='plan')drawPlan();
@@ -791,7 +810,7 @@ function drawRec(){
   ${totalMins(r)?`<div class="readyby"><label for="readyAt">Ready by</label><input type="time" id="readyAt" value="${esc(readyAt)}"><span id="readyOut"></span></div>`:''}
   <div class="rbtns"><button class="p cookbtn" id="cookBtn" type="button">Cook hands-free</button>${VID.test(r.source||'')?`<a class="vidbtn" href="${esc(r.source)}" target="_blank" rel="noopener">▶ Watch video</a>`:''}<button class="g" id="toShop" type="button">Add to shopping list</button><button class="g" id="sendRec" type="button">Send recipe</button><span class="status" id="shopMsg" aria-live="polite"></span></div>
   <div class="cols">
-   <div class="ing"><h3>Ingredients</h3><ul>${(()=>{const fl=new Set(dietHits(r).flatMap(h=>h.items));return r.ingredients.map((i,n)=>`<li${fl.has(i)?' class="flag"':''}><input type="checkbox" id="ing${n}"><label for="ing${n}">${i.qty?`<span class="q">${esc(iq(r,i))}</span> `:''}${esc(i.item)}</label><button type="button" class="swap" data-swap="${n}" aria-label="Substitutes for ${esc(i.item.split(',')[0])}">Swap?</button><div class="swapans hidden" id="sw${n}" aria-live="polite"></div></li>`).join('')})()}</ul></div>
+   <div class="ing"><h3>Ingredients</h3><ul>${(()=>{const fl=new Set(dietHits(r).flatMap(h=>h.items));return r.ingredients.map((i,n)=>`<li class="${fl.has(i)?'flag ':''}${ingUsed(r,n)?'got':''}"><input type="checkbox" id="ing${n}"${ingUsed(r,n)?' checked':''}><label for="ing${n}">${i.qty?`<span class="q">${esc(iq(r,i))}</span> `:''}${esc(i.item)}</label><button type="button" class="swap" data-swap="${n}" aria-label="Substitutes for ${esc(i.item.split(',')[0])}">Swap?</button><div class="swapans hidden" id="sw${n}" aria-live="polite"></div></li>`).join('')})()}</ul></div>
    <div><h3>Method</h3><ol class="steps">${r.steps.map(s=>{const u=usesText(r,s);return `<li><div>${esc(stepText(r,s))}${u?`<div class="uses">Uses: ${esc(u)}</div>`:''}</div></li>`}).join('')}</ol>
    ${r.tips&&r.tips.length?`<div class="tips"><b>Tips</b><ul>${r.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}
    ${r.source?`<p class="status">From <a href="${esc(r.source)}">${esc(r.source.replace(/^https:\/\/(www\.)?/,'').split('/')[0])}</a></p>`:''}
@@ -833,10 +852,10 @@ function drawRec(){
  const sn=$('#sNum'),setN=()=>{const v=parseFloat(sn.value);if(v>0&&v<=1000){setServ(r,v);drawRec()}};
  sn.onchange=setN;sn.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();setN()}};
  $('#toShop').onclick=()=>{const n=addToShop(r);$('#shopMsg').textContent=n?`Added ${n} item${n>1?'s':''} to your shopping list.`:'Those are already on your list.'};
- $('#recBody .ing').addEventListener('change',e=>e.target.closest('li').classList.toggle('got',e.target.checked));
+ $('#recBody .ing').addEventListener('change',e=>{if(!/^ing\d+$/.test(e.target.id))return;e.target.closest('li').classList.toggle('got',e.target.checked);ingState(r).hand[+e.target.id.slice(3)]=e.target.checked});
  const so=$('#saveOne');if(so)so.onclick=()=>saveFile([r],fileName(r.title),$('#delNote'));
  const d=$('#delBtn');
- if(d)d.onclick=()=>{if(d.dataset.sure){remove(r.id);show('lib');drawList()}else{d.dataset.sure=1;d.textContent='Tap again to delete';d.classList.replace('g','p')}};
+ if(d)d.onclick=()=>{if(d.dataset.sure){const copy=JSON.parse(JSON.stringify(r));remove(r.id);show('lib');drawList();offerUndo(`Deleted ${r.title}.`,async()=>{await put(copy);drawList();open(copy.id)})}else{d.dataset.sure=1;d.textContent='Tap again to delete';d.classList.replace('g','p')}};
 }
 function drawEdit(r){
  $('#recBody').innerHTML=`<div class="edit">
@@ -1023,8 +1042,8 @@ function drawShop(){
 }
 $('#shopList').addEventListener('change',e=>{const id=e.target.dataset.sid,i=extras.shop.find(x=>x.id===id);if(!i)return;i.done=e.target.checked;e.target.closest('li').classList.toggle('got',i.done);saveExtras();
  const left=extras.shop.filter(x=>!x.done).length;$('#shopSub').textContent=`${left} to get, ${extras.shop.length-left} ticked`});
-$('#shopList').addEventListener('click',e=>{const st=e.target.closest('[data-staple]');if(st){const it=extras.shop.find(x=>x.id===st.dataset.staple);if(it){const k=shopKey(it.name);extras.staples=extras.staples||[];if(k&&!extras.staples.includes(k))extras.staples.push(k);extras.shop=extras.shop.filter(x=>x!==it);saveExtras();drawShop();drawKitchen();$('#shopNote').textContent=`${it.name} won\u2019t be added again. Change this under Your kitchen on the Recipes page.`}return}
- const b=e.target.closest('[data-del]');if(!b)return;extras.shop=extras.shop.filter(x=>x.id!==b.dataset.del);saveExtras();drawShop()});
+$('#shopList').addEventListener('click',e=>{const st=e.target.closest('[data-staple]');if(st){{const sn=shopSnap();setTimeout(()=>offerUndo('Moved to Always have.',shopBack(sn)),0)}const it=extras.shop.find(x=>x.id===st.dataset.staple);if(it){const k=shopKey(it.name);extras.staples=extras.staples||[];if(k&&!extras.staples.includes(k))extras.staples.push(k);extras.shop=extras.shop.filter(x=>x!==it);saveExtras();drawShop();drawKitchen();$('#shopNote').textContent=`${it.name} won\u2019t be added again. Change this under Your kitchen on the Recipes page.`}return}
+ const b=e.target.closest('[data-del]');if(!b)return;{const sn=shopSnap(),it=extras.shop.find(x=>x.id===b.dataset.del);if(it)setTimeout(()=>offerUndo(`Removed ${it.name}.`,shopBack(sn)),0)}extras.shop=extras.shop.filter(x=>x.id!==b.dataset.del);saveExtras();drawShop()});
 $('#shopForm').addEventListener('submit',e=>{
  e.preventDefault();const v=$('#shopAdd').value.trim();if(!v)return;
  const m=v.match(new RegExp('^('+NUMS+'(?:\\s*-\\s*'+NUMS+')?\\s*(?:'+UNIT+')?)\\s+(.+)$','i'));
@@ -1034,7 +1053,7 @@ $('#shopForm').addEventListener('submit',e=>{
  else extras.shop.push({id:'s'+Date.now().toString(36),name,qty,aisle:aisleOf(name),done:false,from:[]});
  $('#shopAdd').value='';saveExtras();drawShop();
 });
-$('#shopClearDone').onclick=()=>{const n=extras.shop.filter(i=>i.done).length;extras.shop=extras.shop.filter(i=>!i.done);saveExtras();drawShop();$('#shopNote').textContent=n?`Removed ${n} ticked item${n>1?'s':''}.`:'Nothing ticked yet.'};
+$('#shopClearDone').onclick=()=>{const n=extras.shop.filter(i=>i.done).length,sn=shopSnap();if(n)setTimeout(()=>offerUndo(`Removed ${n} ticked item${n>1?'s':''}.`,shopBack(sn)),0);extras.shop=extras.shop.filter(i=>!i.done);saveExtras();drawShop();$('#shopNote').textContent=n?`Removed ${n} ticked item${n>1?'s':''}.`:'Nothing ticked yet.'};
 /* ---------- week plan: today plus the next 6 days ---------- */
 extras.plan=extras.plan||{};
 const dkey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -1084,7 +1103,7 @@ $('#matches').addEventListener('click',e=>{
   if(extras.shop.some(x=>shopKey(x.name)===k&&!x.done))continue;extras.shop.push({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:i.item.split(',')[0].trim(),qty:iq(r,i),aisle:aisleOf(i.item),done:false,from:[r.title]});n++}
  if(n)saveExtras();m.textContent=n?`Added ${n}`:'Already on list';m.disabled=true});
 $('#shopClearAll').onclick=e=>{const b=e.currentTarget;if(!extras.shop.length)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to clear';b.classList.replace('g','p');return}
- delete b.dataset.sure;b.textContent='Clear list';b.classList.replace('p','g');extras.shop=[];saveExtras();drawShop();$('#shopNote').textContent='List cleared.'};
+ delete b.dataset.sure;b.textContent='Clear list';b.classList.replace('p','g');const sn=shopSnap();extras.shop=[];saveExtras();drawShop();$('#shopNote').textContent='List cleared.';offerUndo('Shopping list cleared.',shopBack(sn))};
 /* the list as a message, aisle by aisle, for whoever does the shopping */
 const shopText=()=>{const t=AISLE_ORDER.map(a=>[a,extras.shop.filter(i=>!i.done&&(i.aisle||'Other')===a)]).filter(g=>g[1].length).map(([a,is])=>a+'\n'+is.map(i=>{const h=buyHint(i.name,i.qty);return '- '+(i.qty?i.qty+' ':'')+i.name+(h?' ('+h+')':'')}).join('\n')).join('\n\n');return t?'Shopping list\n\n'+t:''};
 $('#shopSend').onclick=async()=>{
@@ -1297,7 +1316,7 @@ function startCook(){
  snap();
 }
 function exitCook(done){
- if(done===true)timers.splice(0,timers.length);
+ if(done===true){timers.splice(0,timers.length);const r=cur();if(r)delete ingMark[r.id]}
  $('#cook').classList.add('hidden');wantMic=false;
  try{dict&&dict.stop()}catch(e){}
  hush();try{wake&&wake.release()}catch(e){}wake=null;step=-1;drawTimers();if(view==='rec')drawRec();snap();
@@ -1306,6 +1325,15 @@ $('#exitCook').onclick=()=>exitCook();
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cook').classList.contains('hidden'))exitCook()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wake===null&&!$('#cook').classList.contains('hidden'))try{navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}});
 
+/* used ingredients: finished steps cross theirs out; a tap on any ingredient overrides that */
+const ingMark={};   /* recipe id -> {at: furthest step reached this time, hand: {index: true/false}} */
+function ingState(r){return ingMark[r.id]||(ingMark[r.id]={at:-1,hand:{}})}
+function ingUsed(r,i){const m=ingMark[r.id];if(!m)return false;if(i in m.hand)return m.hand[i];
+ const upto=Math.min(m.at,r.steps.length);for(let k=0;k<upto;k++)if((r.steps[k].uses||[]).includes(i))return true;return false}
+function ingFlip(r,i){const m=ingState(r);m.hand[i]=!ingUsed(r,i)}
+function allIngList(r){const n=r.ingredients.filter((_,i)=>ingUsed(r,i)).length;
+ return `<details class="allIng" id="cAll"${allIngOpen?' open':''}><summary>All ingredients <span>(${n} of ${r.ingredients.length} used)</span></summary><ul>${r.ingredients.map((x,i)=>`<li data-ing="${i}" class="${ingUsed(r,i)?'got':''}" role="checkbox" aria-checked="${ingUsed(r,i)}">${esc(ingText(r,x))}</li>`).join('')}</ul></details>`}
+let allIngOpen=false;
 function drawStep(){
  const r=cur(),n=r.steps.length;
  $('#cProg').style.width=(step<0?0:((step+1)/n*100))+'%';
@@ -1314,18 +1342,19 @@ function drawStep(){
   $('#cText').textContent='Say "start" when you are ready, or tap Start.';
   const pl=prepList(r);
   const tl=toolsOf(r);
-  $('#cNeed').innerHTML=(pl.length?`<b>Before you start</b><ul>${pl.map(p=>`<li>${esc(convText(p,units))}</li>`).join('')}</ul><br>`:'')+(tl.length?`<b>Pans and tools</b><ul>${tl.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><br>`:'')+`<b>Everything you will need</b><ul>${r.ingredients.map(i=>`<li>${esc(ingText(r,i))}</li>`).join('')}</ul>`;
+  ingState(r);
+  $('#cNeed').innerHTML=(pl.length?`<b>Before you start</b><ul>${pl.map(p=>`<li>${esc(convText(p,units))}</li>`).join('')}</ul><br>`:'')+(tl.length?`<b>Pans and tools</b><ul>${tl.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><br>`:'')+`<b>Everything you will need</b> <span class="taphint">Tap one to cross it out.</span><ul>${r.ingredients.map((x,i)=>`<li data-ing="${i}" class="${ingUsed(r,i)?'got':''}" role="checkbox" aria-checked="${ingUsed(r,i)}">${esc(ingText(r,x))}</li>`).join('')}</ul>`;
   $('#cNext').textContent='Start';
  }else if(step>=n){
   $('#cNum').textContent='All done';
   $('#cText').textContent='That was the last step. Enjoy your meal!';
-  $('#cNeed').innerHTML='<b>Finished</b><ul><li>Say "back" to hear the last step again</li></ul>';
+  $('#cNeed').innerHTML='<b>Finished</b><ul><li>Say "back" to hear the last step again</li></ul>'+allIngList(r);
   $('#cNext').textContent='Finish';
  }else{
   const s=r.steps[step],u=(s.uses||[]).map(i=>r.ingredients[i]).filter(Boolean);
   $('#cNum').textContent=`Step ${step+1} of ${n}`;
   $('#cText').textContent=stepText(r,s);
-  $('#cNeed').innerHTML=u.length?`<b>You'll need</b><ul>${u.map(i=>`<li>${esc(ingText(r,i))}</li>`).join('')}</ul>`:'<b>You\'ll need</b><ul><li>No new ingredients</li></ul>';
+  $('#cNeed').innerHTML=(u.length?`<b>You'll need</b><ul>${(s.uses||[]).filter(i=>r.ingredients[i]).map(i=>`<li data-ing="${i}" class="${ingUsed(r,i)?'got':''}" role="checkbox" aria-checked="${ingUsed(r,i)}">${esc(ingText(r,r.ingredients[i]))}</li>`).join('')}</ul>`:'<b>You\'ll need</b><ul><li>No new ingredients</li></ul>')+allIngList(r);
   $('#cNext').textContent=step===n-1?'Done':'Done · next';
  }
  $('#cBack').disabled=step<0;
@@ -1340,6 +1369,7 @@ function go(d){
  const r=cur();if(!r)return;
  if(step>=r.steps.length&&d>0){exitCook(true);return}
  step=Math.max(0,Math.min(r.steps.length,step+d));
+ {const m=ingState(r);m.at=step;if(d<0)for(const i of (r.steps[step].uses||[]))delete m.hand[i]}
  let extra='';
  /* reaching the end counts as having made it (once per cooking session) */
  if(step>=r.steps.length&&!r.example&&!cookedThisTime){cookedThisTime=true;const x=recipes.find(y=>y.id===r.id);if(x)put({...x,cooked:[...(x.cooked||[]),Date.now()].slice(-50)})}
@@ -1350,11 +1380,13 @@ function go(d){
    const what=t=>(t.say===String(t.food).toLowerCase()?'the '+t.say:t.verb.toLowerCase())+' for '+mins(t.m);
    if(made.length>1)extra=` ${['','','Two','Three','Four'][made.length]} timers are ready: ${made.slice(0,-1).map(what).join(', ')} and ${what(made[made.length-1])}. Say ${made.map(t=>'start '+t.say).join(', ')}, or start both${made.length>2?' or start all':''}.`;
    else if(made.length===1)extra=` Your ${made[0].say} timer for ${mins(made[0].m)} is ready. Say start when it's in.`;
-  }else{const m=cookMinutes(r.steps[step]);if(m&&addTimer(step,m,'',true))extra=` Your ${timerName(r.steps[step],step).toLowerCase()} timer for ${mins(m)} is ready. Say start when it's in.`}}
+  }else{const m=cookMinutes(r.steps[step]),one=list.length===1&&list[0].food&&list[0].m===m?{...list[0],key:0}:null;if(m&&addTimer(step,m,'',true,one||undefined))extra=` Your ${one?one.food.toLowerCase():timerName(r.steps[step],step).toLowerCase()} timer for ${mins(m)} is ready. Say start when it's in.`}}
  drawStep();say(spokenStep()+extra);snap();
 }
 /* messy hands: a tap on the step itself moves on (not on buttons, timers or the need list's links) */
-for(const id of ['#cText','#cNum','#cNeed'])$(id).addEventListener('click',e=>{if(e.target.closest('a,button,input,select,textarea'))return;if(getSelection&&String(getSelection()).length)return;held=null;syncHold();go(1)});
+$('#cNeed').addEventListener('click',e=>{const li=e.target.closest('[data-ing]');if(!li)return;e.stopImmediatePropagation();const r=cur();ingFlip(r,+li.dataset.ing);drawStep()},true);
+$('#cNeed').addEventListener('toggle',e=>{if(e.target.id==='cAll')allIngOpen=e.target.open},true);
+for(const id of ['#cText','#cNum','#cNeed'])$(id).addEventListener('click',e=>{if(e.target.closest('a,button,input,select,textarea,summary,details,[data-ing]'))return;if(getSelection&&String(getSelection()).length)return;held=null;syncHold();go(1)});
 $('#cNext').onclick=()=>{held=null;syncHold();go(1)};
 $('#cBack').onclick=()=>{held=null;syncHold();go(-1)};
 $('#cHold').onclick=()=>run(held?'next':'hold');
@@ -1572,7 +1604,7 @@ function micOn(){
  });
 }
 $('#micBtn').onclick=micOn;
-const CMDS=[[/\b(cancel|stop|skip|end) (the )?(timer|alarm)\b/,'tcancel'],[/\b(pause|wait|hold on|hang on)\b/,'hold'],[/\b(reset|restart|start over)( the)? (timer|alarm)\b|\b(timer|alarm) (reset|restart|start over)\b/,'treset'],[/\b(start|begin)\b(?!.*\b\d)(?=.*\b(timers?|alarms?|both|all)\b)/,'start'],[/\b(timer|alarm)\b/,'timer'],[/\b(start|begin|go)\b/,'start'],[/\b(done|continue|next|finished|ok next|resume|carry on|keep going)\b/,'next'],[/\b(repeat|again|say that again)\b/,'repeat'],[/\b(back|previous|go back)\b/,'back'],[/\b(ingredients)\b/,'ing'],[/\b(stop|quiet)\b/,'stop']];
+const CMDS=[[/\b(slower|slow down|too fast)\b/,'slower'],[/\b(faster|speed up|quicker|too slow)\b/,'faster'],[/\b(normal|regular|usual) (speed|pace)\b/,'normalspeed'],[/\b(cancel|stop|skip|end) (the )?(timer|alarm)\b/,'tcancel'],[/\b(pause|wait|hold on|hang on)\b/,'hold'],[/\b(reset|restart|start over)( the)? (timer|alarm)\b|\b(timer|alarm) (reset|restart|start over)\b/,'treset'],[/\b(start|begin)\b(?!.*\b\d)(?=.*\b(timers?|alarms?|both|all)\b)/,'start'],[/\b(timer|alarm)\b/,'timer'],[/\b(start|begin|go)\b/,'start'],[/\b(done|continue|next|finished|ok next|resume|carry on|keep going)\b/,'next'],[/\b(repeat|again|say that again)\b/,'repeat'],[/\b(back|previous|go back)\b/,'back'],[/\b(ingredients)\b/,'ing'],[/\b(stop|quiet)\b/,'stop']];
 let lastHeard='',asking=null;
 const QWORD=/^(how|what|what's|whats|when|where|which|why|who|can|could|should|shall|do|does|did|is|are|will|would|may|hey claude|question)\b/;
 /* questions while cooking: answered from this recipe, short enough to hear */
@@ -1624,7 +1656,7 @@ function hear(text,final){
  const done=()=>{if(final){firedAt=0;fired=false}};
  /* while she talks, only "pause" / "stop" get through, and only if she isn't saying that word herself */
  if(speaking||Date.now()<quietUntil){
-  if(speaking&&tail){const h=CMDS.find(([re])=>re.test(tail));if(h&&(h[1]==='hold'||h[1]==='stop')&&!echo(tail.match(h[0])[0],true)){fired=true;firedAt=words.length;run(h[1])}}
+  if(speaking&&tail){const h=CMDS.find(([re])=>re.test(tail));if(h&&/^(hold|stop|slower|faster|normalspeed)$/.test(h[1])&&!echo(tail.match(h[0])[0],true)){fired=true;firedAt=words.length;run(h[1])}}
   done();return}
  if(echo(final?t:tail)){done();return}
  /* serving changes, new timers and questions wait for the whole phrase */
@@ -1641,6 +1673,13 @@ function syncHold(){const b=$('#cHold');if(b){b.textContent=held?'Continue':'Pau
 function run(c){run0(c);syncHold()}
 function run0(c){
  const r=cur();if(!r||$('#cook').classList.contains('hidden'))return;
+ if(c==='slower'||c==='faster'||c==='normalspeed'){
+  const was=rate(),SPEEDMSG=/^(Okay, (a little )?(slower|faster|back to normal speed)\.|That's as (slow|fast) as I go\.)\s*/;
+  const want=c==='normalspeed'?.92:Math.round(was*(c==='slower'?.9:1.1)*100)/100,nr=Math.max(.6,Math.min(1.5,want));
+  const prev=String(saidText||'').replace(SPEEDMSG,'')||spokenStep();hush();
+  if(Math.abs(nr-was)<.005&&c!=='normalspeed'){say(`That's as ${c==='slower'?'slow':'fast'} as I go. `+prev);return}
+  vpref.rate=nr;try{localStorage.setItem(LSV,JSON.stringify(vpref))}catch(x){}if($('#vRate'))$('#vRate').value=nr;
+  say((c==='normalspeed'?'Okay, back to normal speed. ':`Okay, a little ${c}. `)+prev);return}
  if(c==='hold'&&held){hush();say('Okay, I\u2019ll wait.');return}
  if(c==='hold'){const was=speaking;hush();const run_=timers.filter(t=>!t.ring&&!t.paused),t=run_[0];run_.forEach(x=>tTap(x.id,'p'));held={tids:run_.map(x=>x.id),rest:was?saidParts.slice(saidIdx).filter(x=>!/^\s*(I've started the|Your .* timer for .* is ready)/.test(x)).join(' ').trim():''};say(t?`Okay, I\u2019ve stopped the timer${run_.length>1?'s':''} too. I\u2019ll wait.`:'Okay, I\u2019ll wait.');$('#heard').textContent='Paused. Say continue when you\u2019re ready.';return}
  if(held&&(c==='next'||c==='start')){const h=held;held=null;const back=timers.filter(x=>(h.tids||[]).includes(x.id)&&x.paused);back.forEach(x=>tTap(x.id,'p'));const t=back[0];if(step<0)go(1);else say((t?(back.length>1?'Okay, your timers are running again. ':`Okay, the timer is running again with ${clock(t.left)} to go. `):'Okay. ')+h.rest);return}
