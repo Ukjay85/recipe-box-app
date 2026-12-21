@@ -681,20 +681,38 @@ $('#dinner').addEventListener('click',e=>{const b=e.target.closest('[data-d]');i
 const DIETS=[
  ['nuts','Tree nuts',/\b(almonds?|walnuts?|pecans?|cashews?|pistachios?|hazelnuts?|macadamias?|pine nuts|mixed nuts|nuts)\b/,/\b(coconut|nutmeg|butternut|doughnut|donut|water chestnut|peanuts?)\b/,'leave them out, or use sunflower or pumpkin seeds'],
  ['peanuts','Peanuts',/\bpeanuts?\b/,null,'sunflower seed butter instead of peanut butter, seeds instead of peanuts'],
- ['gluten','Gluten',/\b(flour|bread|breadcrumbs?|panko|pasta|spaghetti|penne|macaroni|noodles?|couscous|barley|soy sauce|tortillas?|crackers?|wheat|biscuits?|cake mix|beer|pastry|pie crust|croutons?|semolina|bulgur)\b/,/\b(gluten[- ]free \w+|almond flour|rice flour|coconut flour|corn ?flour|cornstarch|buckwheat|rice noodles|corn tortillas?|tamari)\b/,'gluten-free 1:1 flour, gluten-free pasta or bread, tamari instead of soy sauce'],
- ['dairy','Dairy',/\b(milk|butter|cream|cheese|yogh?urt|parmesan|mozzarella|cheddar|feta|ricotta|buttermilk|mascarpone|ghee|halloumi)\b/,/\b(coconut milk|coconut cream|oat milk|almond milk|soy milk|rice milk|peanut butter|almond butter|cocoa butter|dairy[- ]free \w+|vegan \w+|cream of tartar)\b/,'oat milk, dairy-free butter or olive oil, dairy-free cheese, coconut cream'],
- ['eggs','Eggs',/\b(eggs?|egg yolks?|egg whites?|mayonnaise|mayo)\b/,/\beggplants?\b/,'1 tablespoon ground flax plus 3 tablespoons water for each egg'],
+ ['gluten','Gluten',/\b(flour|bread|breadcrumbs?|panko|pasta|spaghetti|penne|macaroni|noodles?|couscous|barley|soy sauce|tortillas?|crackers?|wheat|biscuits?|cake mix|beer|pastry|pie crust|croutons?|semolina|bulgur)\b/,/\b(gluten[- ]free|gf)\b.*|\b(almond flour|rice flour|coconut flour|corn ?flour|cornstarch|buckwheat|rice noodles|corn tortillas?|tamari)\b/,'gluten-free 1:1 flour, gluten-free pasta or bread, tamari instead of soy sauce'],
+ ['dairy','Dairy',/\b(milk|butter|cream|cheese|yogh?urt|parmesan|mozzarella|cheddar|feta|ricotta|buttermilk|mascarpone|ghee|halloumi)\b/,/\b(coconut milk|coconut cream|oat milk|almond milk|soy milk|rice milk|peanut butter|almond butter|cocoa butter|cream of tartar)\b|\b(dairy[- ]free|non[- ]dairy|vegan|plant[- ]based)\b.*/,'oat milk, dairy-free butter or olive oil, dairy-free cheese, coconut cream'],
+ ['eggs','Eggs',/\b(eggs?|egg yolks?|egg whites?|mayonnaise|mayo)\b/,/\beggplants?\b|\b(egg[- ]free|eggless|vegan)\b.*/,'1 tablespoon ground flax plus 3 tablespoons water for each egg'],
  ['shellfish','Shellfish',/\b(shrimp|prawns?|crab|lobster|scallops?|mussels?|clams?|oysters?)\b/,null,'chicken or a firm white fish'],
  ['fish','Fish',/\b(salmon|tuna|cod|haddock|anchov\w*|fish sauce|tilapia|trout|sardines?|halibut|fish)\b/,null,'chicken or tofu, and soy sauce instead of fish sauce'],
  ['soy','Soy',/\b(soy|soya|tofu|edamame|miso|tamari)\b/,null,'coconut aminos instead of soy sauce'],
  ['sesame','Sesame',/\b(sesame|tahini)\b/,null,'sunflower seed butter instead of tahini; leave the seeds out'],
  ['veg','Vegetarian',/\b(chicken|beef|pork|lamb|bacon|sausages?|mince|turkey|ham|steaks?|chorizo|pancetta|salami|prosciutto|veal|duck|gelatine?|anchov\w*|fish sauce|chicken (stock|broth)|beef (stock|broth))\b/,null,'beans, lentils, mushrooms or tofu, and vegetable stock']];
+/* store-bought things that usually contain it even when the recipe doesn't say: pizza dough has wheat, pesto has nuts and cheese */
+const HIDDEN={
+ gluten:/\b(dough|crusts?|pizza base|puff pastry|phyllo|filo|wraps?|pitas?|naan|bagels?|buns?|rolls?|brioche|croissants?|cookies?|graham crackers?|gnocchi|ramen|udon|lasagn\w*|ravioli|tortellini|orzo|dumplings?|wontons?|seitan|teriyaki|hoisin|gravy|stuffing|stock cubes?|bouillon|malt\w*|rye|spelt|farro|pretzels?|cereal|batter|brownie mix|cake|sponge fingers|ladyfingers|breaded|crumbed|battered)\b/,
+ dairy:/\b(pesto|alfredo|ranch|caesar dressing|cheese sauce|chocolate|whey|casein|cake mix|brownie mix|brioche|croissants?|naan|custard|cream sauce|ice cream|cookies?)\b/,
+ eggs:/\b(meringue|aioli|custard|hollandaise|brioche|cake mix|brownie mix|fresh pasta|egg pasta|caesar dressing|batter|marshmallows?|ladyfingers|sponge fingers|cookie dough)\b/,
+ nuts:/\b(pesto|marzipan|praline|nutella|frangipane|amaretti|nougat|granola|gianduja)\b/,
+ peanuts:/\b(satay|pad thai sauce|granola|chocolate bars?)\b/,
+ soy:/\b(teriyaki|hoisin|tempeh|lecithin|vegetable protein|veggie burgers?|chocolate)\b/,
+ fish:/\b(worcestershire|caesar dressing|nam pla|dashi|bonito|furikake)\b/,
+ shellfish:/\b(oyster sauce|shrimp paste|xo sauce|seafood stock|seafood mix)\b/,
+ sesame:/\b(hummus|furikake|za'?atar|halva|bagels?|burger buns?)\b/,
+ veg:/\b(worcestershire|caesar dressing|stock cubes?|bouillon|pepperoni|hot dogs?|lard|suet|marshmallows?)\b/};
+const andList=l=>l.length>1?l.slice(0,-1).join(', ')+' and '+l[l.length-1]:l.join('');
+const MAYW={gluten:['gluten','a gluten-free one'],dairy:['dairy','a dairy-free one'],eggs:['egg','an egg-free one'],nuts:['tree nuts','a nut-free one'],peanuts:['peanuts','a peanut-free one'],soy:['soy','a soy-free one'],fish:['fish','a fish-free one'],shellfish:['shellfish','one without it'],sesame:['sesame','a sesame-free one'],veg:['meat or fish','a vegetarian one']};
 /* the serious, common allergens get a small note on the ingredient for everyone */
 const BIG_ALLERGENS=['peanuts','nuts','shellfish','fish','sesame'];
 function allergenOf(item){const t=String(item).toLowerCase();return DIETS.filter(d=>BIG_ALLERGENS.includes(d[0])).filter(([k,l,re,not])=>re.test(t.replace(not||/^$/g,' '))).map(d=>d[1].toLowerCase())}
 function dietHits(r){
  const on=extras.diet||[];if(!on.length)return[];
- return DIETS.filter(d=>on.includes(d[0])).map(([k,label,re,not,swap])=>{const items=r.ingredients.filter(i=>{const t=String(i.item).toLowerCase().replace(not||/^$/g,' ');return re.test(t)});return items.length?{k,label,swap,items}:null}).filter(Boolean);
+ return DIETS.filter(d=>on.includes(d[0])).map(([k,label,re,not,swap])=>{
+  const clean=i=>String(i.item).toLowerCase().replace(not||/^$/g,' ');
+  const items=r.ingredients.filter(i=>re.test(clean(i)));
+  const maybe=HIDDEN[k]?r.ingredients.filter(i=>!items.includes(i)&&HIDDEN[k].test(clean(i))):[];
+  return items.length||maybe.length?{k,label,swap,items,maybe}:null}).filter(Boolean);
 }
 function drawKitchen(){
  const on=extras.diet||[];
@@ -948,12 +966,13 @@ function drawRec(){
    return `<span class="rcost">Rough cost <b>${money(c.mine*f)}</b>${c.per!=null?` · <b>${money(c.per)}</b> a ${esc(c.unit)}`:''}${c.total-c.mine>=.005?' (not counting what you always have)':''}${c.full?'':' · some items not priced'}${c.est?` · <span class="status">estimated from ${esc(REGIONS[region()])} prices (${BLS_DATE})</span>`:''}</span>`})()}</div>${fac(r)>1.01?'<p class="status hint batch">Bigger batch? Cook it in extra trays or pans for the same time. If it all goes in one bigger dish, it may need longer, so check it\u2019s done before you take it out.</p>':fac(r)<.99?'<p class="status hint batch">Smaller batch? It may be ready a little sooner, so start checking a few minutes early.</p>':''}
   <div class="row" style="margin-top:12px"><span class="status">Units</span><div class="seg small" role="group" aria-label="Units">${[['orig','As written'],['metric','Metric'],['us','US']].map(([k,n])=>`<button type="button" data-u="${k}" aria-selected="${units===k}">${n}</button>`).join('')}</div></div>
   ${(()=>{const pl=prepList(r),tl=toolsOf(r);return pl.length||tl.length?`<div class="prep">${pl.length?`<b>Before you start</b><ul>${pl.map(p=>`<li>${esc(convText(p,units))}</li>`).join('')}</ul>`:''}${tl.length?`<b>Pans and tools</b><ul class="tools">${tl.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>`:''})()}
-  ${(()=>{const h=dietHits(r);return h.length?`<div class="dietwarn"><b>⚠ Heads up: this has ${h.map(x=>esc(x.label.toLowerCase())).join(', ')}.</b><ul>${h.map(x=>`<li><b>${esc(x.items.map(i=>i.item.split(',')[0]).join(', '))}</b>: try ${esc(x.swap)}.</li>`).join('')}</ul></div>`:''})()}
+  ${(()=>{const h=dietHits(r),has=h.filter(x=>x.items.length),may=h.filter(x=>!x.items.length);const nm=l=>esc(l.map(i=>i.item.split(',')[0]).join(', '));
+   return h.length?`<div class="dietwarn"><b>⚠ Heads up: ${has.length?'this has '+andList(has.map(x=>esc(x.label.toLowerCase()))):''}${has.length&&may.length?', and it ':''}${may.length?(has.length?'':'this ')+'may have '+andList(may.map(x=>esc(x.label.toLowerCase()))):''}.</b><ul>${h.map(x=>(x.items.length?`<li><b>${nm(x.items)}</b>: try ${esc(x.swap)}.</li>`:'')+(x.maybe.length?`<li><b>${nm(x.maybe)}</b>: store-bought ones often have ${esc(MAYW[x.k][0])}. Check the label, or look for ${esc(MAYW[x.k][1])}.</li>`:'')).join('')}</ul></div>`:''})()}
   ${panRow(r)}
   ${totalMins(r)?`<div class="readyby"><label for="readyAt">Ready by</label><input type="time" id="readyAt" value="${esc(readyAt)}"><span id="readyOut"></span></div>`:''}
   <div class="rbtns"><button class="p cookbtn" id="cookBtn" type="button">Cook hands-free</button>${VID.test(r.source||'')?`<a class="vidbtn" href="${esc(r.source)}" target="_blank" rel="noopener">▶ Watch video</a>`:''}<button class="g" id="toShop" type="button">Add to shopping list</button><button class="g" id="sendRec" type="button">Send recipe</button><span class="status" id="shopMsg" aria-live="polite"></span></div>
   <div class="cols">
-   <div class="ing"><h3>Ingredients</h3>${r.ingredients.some(i=>allergenOf(i.item).length)?'<p class="status">⚠ marks peanuts, tree nuts, fish, shellfish and sesame, going by the words in the recipe. Always check labels on packaged foods.</p>':''}<ul>${(()=>{const fl=new Set(dietHits(r).flatMap(h=>h.items));return r.ingredients.map((i,n)=>`<li class="${fl.has(i)?'flag ':''}${ingUsed(r,n)?'got':''}"><input type="checkbox" id="ing${n}"${ingUsed(r,n)?' checked':''}><label for="ing${n}">${i.qty?`<span class="q">${esc(iq(r,i))}</span> `:''}${esc(i.item)}${(a=>a.length?` <small class="allergen">${esc(a.join(', '))}</small>`:'')(allergenOf(i.item))}</label><button type="button" class="swap" data-swap="${n}" aria-label="Substitutes for ${esc(i.item.split(',')[0])}">Swap?</button><div class="swapans hidden" id="sw${n}" aria-live="polite"></div></li>`).join('')})()}</ul></div>
+   <div class="ing"><h3>Ingredients</h3>${r.ingredients.some(i=>allergenOf(i.item).length)?'<p class="status">⚠ marks peanuts, tree nuts, fish, shellfish and sesame, going by the words in the recipe. Always check labels on packaged foods.</p>':''}<ul>${(()=>{const fl=new Set(dietHits(r).flatMap(h=>[...h.items,...h.maybe]));return r.ingredients.map((i,n)=>`<li class="${fl.has(i)?'flag ':''}${ingUsed(r,n)?'got':''}"><input type="checkbox" id="ing${n}"${ingUsed(r,n)?' checked':''}><label for="ing${n}">${i.qty?`<span class="q">${esc(iq(r,i))}</span> `:''}${esc(i.item)}${(a=>a.length?` <small class="allergen">${esc(a.join(', '))}</small>`:'')(allergenOf(i.item))}</label><button type="button" class="swap" data-swap="${n}" aria-label="Substitutes for ${esc(i.item.split(',')[0])}">Swap?</button><div class="swapans hidden" id="sw${n}" aria-live="polite"></div></li>`).join('')})()}</ul></div>
    <div><h3>Method</h3><ol class="steps">${r.steps.map(s=>{const u=usesText(r,s);return `<li><div>${esc(stepText(r,s))}${u?`<div class="uses">Uses: ${esc(u)}</div>`:''}</div></li>`}).join('')}</ol>
    ${r.tips&&r.tips.length?`<div class="tips"><b>Tips</b><ul>${r.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}
    ${r.source?`<p class="status">From <a href="${esc(r.source)}">${esc(r.source.replace(/^https:\/\/(www\.)?/,'').split('/')[0])}</a></p>`:''}
