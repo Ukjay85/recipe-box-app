@@ -216,6 +216,22 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
 .cbtns button.p{background:var(--tom)}
 .say{color:#cfe3d6;font-size:15px}
 .say b{color:#fff}
+/* phone: tighter, calmer front page */
+@media(max-width:600px){
+ .tabs button{min-height:38px;padding:6px}
+ .add{padding:14px 14px 12px;gap:10px;border-radius:16px}
+ .add h2{font-size:24px}
+ .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:4px;padding:4px}
+ .seg button{padding:6px 4px;min-height:40px;font-size:15px}
+ textarea{min-height:110px}
+ .hint{margin-top:0}
+ .libhead{margin:22px 0 10px}
+ .libhead input{max-width:none}
+ .list{gap:8px}
+ .rc{min-height:0;padding:12px 16px;gap:2px}
+ .rc b{font-size:21px}
+ .letter{margin:8px 0 -2px;font-size:22px}
+}
 </style>
 </head>
 <body>
@@ -253,7 +269,7 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
    <form class="add" id="addForm">
     <h2>Add a recipe</h2>
     <div class="seg" role="tablist" aria-label="How to add">
-     <button type="button" role="tab" id="mText" aria-selected="true">Paste the recipe</button>
+     <button type="button" role="tab" id="mText" aria-selected="true">Paste text</button>
      <button type="button" role="tab" id="mLink" aria-selected="false">Paste a link</button>
      <button type="button" role="tab" id="mPhoto" aria-selected="false">Photo</button>
     </div>
@@ -440,7 +456,7 @@ function drawList(){
   .filter(r=>filter==='all'||(filter==='fav'?r.fav:r.category===filter.slice(2)))
   .filter(r=>!r.example);
  const n=recipes.length;
- $('#count').textContent=n?`${n} saved, A to Z`:'None saved yet';
+ $('#count').textContent=n?`${n} recipe${n>1?'s':''}, A\u2013Z`:'None saved yet';$('#tryEx').classList.toggle('hidden',n>0);
  let last='';
  $('#list').innerHTML=rs.length?rs.map(r=>{
   const L=(sortKey(r.title)[0]||'#').toUpperCase().replace(/[^A-Z]/,'#');
