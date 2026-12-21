@@ -2342,7 +2342,7 @@ downloads={save:async({filename,data})=>{
  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);
 }};
 document.querySelectorAll('.needsDl').forEach(b=>b.classList.remove('hidden'));
-$('#saveNote').textContent=`💾 Your recipes are kept only on this ${DEV}. Tap Back up now every so often to save a copy.`;
+$('#saveNote').textContent=`Your recipes are kept only on this ${DEV}. Tap Back up now every so often to save a copy.`;
 }
 (()=>{const p=new URLSearchParams(location.search),t=p.get('text')||'',u=p.get('url')||(t.match(/https?:\/\/\S+/)||[])[0]||'';
  if(!u&&!t.trim())return;const hex=s=>[...new TextEncoder().encode(s)].map(b=>b.toString(16).padStart(2,'0')).join('');
