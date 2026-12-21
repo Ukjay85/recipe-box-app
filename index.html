@@ -1516,10 +1516,10 @@ setInterval(()=>{
 function timerCmd(c){
  const live=timers.filter(t=>!t.ring);
  if(c==='tcancel'){const byName=timers.findIndex(t=>t.name&&wordsOf(t.name).some(w=>w.length>3&&!/^(timer|kitchen|cooking)$/.test(w)&&wordsOf(lastHeard).includes(w)));if(byName>=0){const n=timers[byName].name;timers.splice(byName,1);drawTimers();say(`${n.replace(/ · /g,', ')} timer cancelled.`);return}const ring=timers.findIndex(t=>t.ring);if(ring>=0){timers.splice(ring,1);drawTimers();say('Alarm off.');return}if(live.length){timers.splice(timers.indexOf(live[live.length-1]),1);drawTimers();say('Timer cancelled.')}else say('There is no timer running.');return}
- if(c==='treset'){const t=timers[timers.length-1];if(t){tTap(t.id,'r');say(`Timer reset to ${mins(t.m)}.`)}else say('There is no timer to reset.');return}
+ if(c==='treset'){const t=timers.find(t=>t.name&&wordsOf(t.name).some(w=>w.length>3&&!/^(timer|kitchen|cooking)$/.test(w)&&wordsOf(lastHeard).includes(w)))||timers[timers.length-1];if(t){tTap(t.id,'r');say(`Timer reset to ${mins(t.m)}.`)}else say('There is no timer to reset.');return}
  if(c==='tpause'){const t=live.find(t=>!t.paused);if(t){tTap(t.id,'p');say('Timer paused.')}return}
  const ring=timers.findIndex(t=>t.ring);if(ring>=0){timers.splice(ring,1);drawTimers();say('Alarm off.');return}
- const p=live.find(t=>t.paused);if(p){tTap(p.id,'p');say(`Timer started. ${clock(p.left)} to go.`);return}
+ const p=live.find(t=>t.paused);if(p&&/\b(start|go|resume|begin)\b/.test(lastHeard||'')){tTap(p.id,'p');say(`Timer started. ${clock(p.left)} to go.`);return}
  const r=cur(),s=r&&r.steps[step],m=s?stepMinutes(s):0;
  if(!live.length&&m){addTimer(step,m);say(`Started a ${mins(m)} timer.`);return}
  if(live.length)say(live.map(t=>{const l=Math.ceil(((t.paused?t.left:t.end-Date.now()))/60000);return `${t.name}: about ${mins(Math.max(1,l))} left`}).join('. ')+'.');
@@ -1633,9 +1633,9 @@ function micOn(){
 }
 $('#micBtn').onclick=micOn;
 const CMDS=[[/\b(slower|slow down|too fast)\b/,'slower'],[/\b(faster|speed up|quicker|too slow)\b/,'faster'],[/\b(normal|regular|usual) (speed|pace)\b/,'normalspeed'],
- [/\b(cancel|stop|skip|end) (the )?(timer|alarm)\b/,'tcancel'],
+ [/\b(cancel|stop|skip|end|kill|turn off|delete|remove|get rid of) (the |my |that |this )?([a-z]+ ){0,2}(timers?|alarms?)\b/,'tcancel'],
  [/\b(pause|wait|hold on|hang on|hold up|not yet|one sec|one second|one moment|just a sec|just a second|just a moment|wait a sec|wait a second|wait a minute|give me a (sec|second|minute|moment))\b/,'hold'],
- [/\b(reset|restart|start over)( the)? (timer|alarm)\b|\b(timer|alarm) (reset|restart|start over)\b/,'treset'],[/\b(start|begin)\b(?!.*\b\d)(?=.*\b(timers?|alarms?|both|all)\b)/,'start'],[/\b(timer|alarm)\b/,'timer'],
+ [/\b(reset|restart|start over)( the| my| that)?( [a-z]+){0,2} (timer|alarm)\b|\b(timer|alarm) (reset|restart|start over)\b/,'treset'],[/\b(start|begin)\b(?!.*\b\d)(?=.*\b(timers?|alarms?|both|all)\b)/,'start'],[/\b(timer|alarm)\b/,'timer'],
  [/\b(go back|back up|back|previous|last step|step back|step before|before that)\b/,'back'],
  [/\b(repeat|again|say that again|read that again|one more time|what was that|pardon|come again|what did you say|i missed that|didn'?t catch that|didn'?t hear)\b/,'repeat'],
  [/\b(go on|next step|step done|step's done|steps done|that's done|thats done|it's done|its done|ready for the next|on to the next|onto the next)\b/,'next'],
@@ -1701,15 +1701,17 @@ function hear(text,final,seg){
  const done=()=>{if(final){firedAt=0;fired=false}};
  /* while she talks, only "pause" / "stop" get through, and only if she isn't saying that word herself */
  if(speaking||Date.now()<quietUntil){
+  if(!fired&&XTIMER.test(t)&&!$('#cook').classList.contains('hidden')){const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText));
+   if(!wordsOf(t.match(XTIMER)[0]).every(w=>near.includes(w))){fired=true;firedAt=words.length;firedWords=words.join(' ');showHeard(t.match(XTIMER)[0]);hush();extraTimer(t)}done();return}
   if(tail){const h=CMDS.find(([re])=>re.test(tail));
-   const ok=h&&(/^(hold|stop|slower|faster|normalspeed|back|repeat|next)$/.test(h[1])||(h[1]==='start'&&(step<0||held||timers.some(x=>x.ready))));
+   const ok=h&&(h[1]!=='start'||step<0||held||timers.some(x=>x.ready));
    const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText)),own=h&&wordsOf(tail.match(h[0])[0]).every(w=>near.includes(w));
    if(ok&&!own){showHeard(tail.match(h[0])[0]);fired=true;firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
   done();return}
  if(echo(final?t:tail)){done();return}
  /* serving changes, new timers and questions wait for the whole phrase */
  if(SERV.test(t)){if(final){lastHeard=t;if(!fired)run('serv');fired=false}return}
- if(XTIMER.test(t)){if(final){if(!fired&&!$('#cook').classList.contains('hidden'))extraTimer(t);fired=false}return}
+ if(XTIMER.test(t)){if(!fired&&!$('#cook').classList.contains('hidden')){fired=true;firedAt=words.length;firedWords=words.join(' ');extraTimer(t)}if(final)fired=false;return}
  if(QWORD.test(t.trim())){if(final){if(!fired&&!$('#cook').classList.contains('hidden'))ask(t);fired=false}return}
  if(tail){
   const hit=CMDS.find(([re])=>re.test(tail));
