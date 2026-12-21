@@ -465,6 +465,13 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
 <script>
 {
 const $=s=>document.querySelector(s);
+/* on a computer, the words say "computer" instead of "phone" (Save to computer, Open from computer, kept on this computer) */
+const ON_PC=!/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(navigator.userAgent)&&!(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))&&!(matchMedia('(pointer:coarse)').matches&&screen.width<900);
+if(ON_PC){
+ const PH=/\b(this|your|to|from|a new|the) phone('s)?\b/gi,fix=n=>{if(n.nodeType===3){if(/phone/i.test(n.nodeValue)&&!(n.parentNode&&/^(TEXTAREA|SCRIPT|STYLE)$/.test(n.parentNode.nodeName)))n.nodeValue=n.nodeValue.replace(PH,(m,w,s)=>(w)+' computer'+(s||''))}else if(n.nodeType===1&&!/^(TEXTAREA|SCRIPT|STYLE|INPUT)$/.test(n.nodeName))n.childNodes.forEach(fix)};
+ const go_=()=>{fix(document.body);new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')fix(m.target);else m.addedNodes.forEach(fix)}}).observe(document.body,{subtree:true,childList:true,characterData:true})};
+ document.body?go_():document.addEventListener('DOMContentLoaded',go_);
+}
 try{if(localStorage.getItem('recipebox.big')==='1')document.documentElement.classList.add('big')}catch(e){}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -1314,7 +1321,7 @@ async function shrink(file){
 }
 
 /* ---------- hands-free cooking ---------- */
-let wake=null,speaking=false,quietUntil=0,fired=false,wantMic=false;
+let wake=null,speaking=false,quietUntil=0,fired=false,wantMic=false,heardAt=0,firedWords='',lastSeg=null;
 const synth=window.speechSynthesis||null;
 function cur(){return byId(curId)}
 let cookedThisTime=false;
@@ -1666,15 +1673,20 @@ const SERV=/\b(make it|make this|make enough) (for )?(\d+|one|two|three|four|fiv
 /* firedAt: how many words of this phrase were already used for a command. The phone often runs
    "next ... pause" together as one phrase, so later words still count once the first command fired. */
 let firedAt=0;
-function hear(text,final){
+function hear(text,final,seg){
  const t=String(text||'').toLowerCase();
  if(t)$('#heard').textContent='Heard: "'+t.slice(-60)+'"';
- const words=t.split(/\s+/).filter(Boolean);if(firedAt>words.length)firedAt=words.length;
+ const words=t.split(/\s+/).filter(Boolean);
+ /* a new bit of speech starts fresh. Chrome on a computer doesn't always close off the last bit,
+    which used to leave a second "stop" or "start" looking like the old one and get ignored */
+ const now_=Date.now(),same=firedAt&&words.slice(0,firedAt).join(' ')===firedWords;
+ const newBit=seg!=null?seg!==lastSeg:(firedAt>words.length||(firedAt&&!same)||(!final&&now_-heardAt>2500));
+ heardAt=now_;if(seg!=null)lastSeg=seg;if(newBit){firedAt=0;fired=false}
  const tail=words.slice(firedAt).slice(-4).join(' ');
  const done=()=>{if(final){firedAt=0;fired=false}};
  /* while she talks, only "pause" / "stop" get through, and only if she isn't saying that word herself */
  if(speaking||Date.now()<quietUntil){
-  if(speaking&&tail){const h=CMDS.find(([re])=>re.test(tail));if(h&&/^(hold|stop|slower|faster|normalspeed)$/.test(h[1])&&!echo(tail.match(h[0])[0],true)){fired=true;firedAt=words.length;run(h[1])}}
+  if(speaking&&tail){const h=CMDS.find(([re])=>re.test(tail));if(h&&/^(hold|stop|slower|faster|normalspeed)$/.test(h[1])&&!echo(tail.match(h[0])[0],true)){fired=true;firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
   done();return}
  if(echo(final?t:tail)){done();return}
  /* serving changes, new timers and questions wait for the whole phrase */
@@ -1683,7 +1695,7 @@ function hear(text,final){
  if(QWORD.test(t.trim())){if(final){if(!fired&&!$('#cook').classList.contains('hidden'))ask(t);fired=false}return}
  if(tail){
   const hit=CMDS.find(([re])=>re.test(tail));
-  if(hit){fired=true;firedAt=words.length;lastHeard=t;run(hit[1])}
+  if(hit){fired=true;firedAt=words.length;firedWords=words.join(' ');lastHeard=t;run(hit[1])}
  }
  done();
 }
@@ -1718,7 +1730,7 @@ function run0(c){
   if(/\bdouble\b/.test(t))scale[r.id]=fac(r)*2;else if(/\b(half|halve)\b/.test(t))scale[r.id]=fac(r)/2;else if(m)setServ(r,+m[1]||words[m[1]]);else return;
   drawStep();const b=parseFloat(r.servings);say(b?`Okay, the amounts are now for ${fmt(b*fac(r))}.`:`Okay, I've changed the amounts to ${fmt(fac(r))} times.`);return}
  if(c[0]==='t'&&c!=='stop'){timerCmd(c);return}
- if(c==='stop')hush();
+ if(c==='stop'){hush();const rung=timers.filter(x=>x.ring);if(rung.length){rung.forEach(x=>tTap(x.id,'x'));drawTimers()}}
 }
 
 /* ---------- recipes shared from the phone's Share menu ----------
@@ -1796,23 +1808,23 @@ function fromSchema(s){
 {
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(SR){
-  let rec=null,on=false;const cb={p(){},f(){},s(){}};
+  let rec=null,on=false,runs=0;const cb={p(){},f(){},s(){}};
   dict={
    onPartial(f){cb.p=f},onFinal(f){cb.f=f},onState(f){cb.s=f},
    start(){return new Promise((res,rej)=>{
     on=true;if(rec){res();return}
-    rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=navigator.language||'en-US';
+    rec=new SR();runs++;rec.continuous=true;rec.interimResults=true;rec.lang=navigator.language||'en-US';
     let first=true;
     rec.onstart=()=>{cb.s({state:'listening'});if(first){first=false;res()}};
-    rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;(e.results[i].isFinal?cb.f:cb.p)({text:t})}};
+    rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;(e.results[i].isFinal?cb.f:cb.p)({text:t,seg:runs+'.'+i})}};
     rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){on=false;if(first){first=false;rej({code:'not_granted'})}}};
-    rec.onend=()=>{if(on){setTimeout(()=>{try{rec&&on&&rec.start()}catch(x){rec=null;cb.s({state:'idle'})}},250);return}rec=null;cb.s({state:'idle'})};
+    rec.onend=()=>{if(on){setTimeout(()=>{try{if(rec&&on){runs++;rec.start()}}catch(x){rec=null;cb.s({state:'idle'})}},250);return}rec=null;cb.s({state:'idle'})};
     try{rec.start()}catch(e){rec=null;rej(e)}
    })},
    stop(){on=false;try{rec&&rec.stop()}catch(e){}return Promise.resolve()}
   };
-  dict.onPartial(({text})=>hear(text,false));
-  dict.onFinal(({text})=>hear(text,true));
+  dict.onPartial(({text,seg})=>hear(text,false,seg));
+  dict.onFinal(({text,seg})=>hear(text,true,seg));
   dict.onState(({state})=>{
    if(state==='listening')micUI(true,'Listening… say a command');
    else if(state==='idle')micUI(false,wantMic?'Microphone paused. Tap Listen to carry on.':'Microphone off');
