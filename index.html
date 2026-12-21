@@ -640,6 +640,9 @@ function estPrice(i){
 }
 /* rough cost, from prices written on the ingredient lines, e.g. "1 cup flour ($0.12)", else the average prices above */
 const PRICE=/\$\s?(\d+(?:\.\d{1,2})?)|(\d+)\s?¢/;
+const COSTMIN=.8;
+/* how many of the main ingredients have a price, for saying why there's no cost */
+function costGap(r){let need=0,priced=0;for(const i of r.ingredients||[]){const key=shopKey(i.item||'');if(SKIP.test(key)||BITS.test(String(i.item||'').split(/,|\(/)[0]))continue;need++;const t=(i.qty||'')+' '+(i.item||'');if(PRICE.test(t)||estPrice(i)!=null)priced++}return{need,priced}}
 function recipeCost(r){
  const st=extras.staples||[];let total=0,mine=0,priced=0,need=0,est=0;
  for(const i of r.ingredients||[]){const t=(i.qty||'')+' '+(i.item||''),m=t.match(PRICE),key=shopKey(i.item||'');
@@ -648,6 +651,8 @@ function recipeCost(r){
   if(v==null){v=estPrice(i);if(v==null)continue;est++}
   if(!small)priced++;else if(v<.005)continue;total+=v;if(!st.includes(key))mine+=v}
  if(!priced)return null;   /* nothing but salt and spices priced: not worth a number */
+ /* too many main items without a price would make it look far cheaper than it is */
+ if(priced<need*COSTMIN)return null;
  const sv=parseFloat(r.servings),what=String(r.servings||'').replace(/^[\d\s.\-–to]+/,'').trim().toLowerCase();
  const unit=what&&what.length<16?what.replace(/(cook|brown|p|smooth|zomb|toast|patt)ies$/,m=>m==='patties'?'patty':m.slice(0,-1)).replace(/([^e])ies$/,'$1y').replace(/(ches|shes|oes)$/,m=>m.slice(0,-2)).replace(/s$/,''):'serving';
  return {total,mine,priced,need,est,per:sv>0?mine/sv:null,unit,full:priced>=need};
@@ -1000,7 +1005,7 @@ function drawRec(){
  $('#recBody').innerHTML=`
   ${r.example?'<span class="tag">Example recipe</span>':''}${justSaved?`<span class="saved">✓ Saved to your recipes${col?'':' on this '+DEV}</span>`:''}
   <div class="rhead">${okImg(r.img)?pic(r):''}<h2 class="rtitle">${esc(r.title)}</h2></div>
-  <div class="meta"><span class="serv"><button type="button" id="sMinus" aria-label="Fewer servings">−</button><span>${servLabel(r)}</span><button type="button" id="sPlus" aria-label="More servings">+</button></span><label class="servset">or type <input id="sNum" type="number" inputmode="decimal" min="0.5" step="any" aria-label="${parseFloat(r.servings)?'How many servings':'How many times the amounts'}" placeholder="${parseFloat(r.servings)?esc(fmt(parseFloat(r.servings)*fac(r))):'2'}">${parseFloat(r.servings)?'':'×'}</label>${r.time?`<span>Time <b>${esc(r.time)}</b></span>`:''}<span><b>${r.ingredients.length}</b> ingredient${r.ingredients.length===1?'':'s'}</span><span><b>${r.steps.length}</b> step${r.steps.length===1?'':'s'}</span>${(()=>{const c=recipeCost(r);if(!c)return '';const f=fac(r);
+  <div class="meta"><span class="serv"><button type="button" id="sMinus" aria-label="Fewer servings">−</button><span>${servLabel(r)}</span><button type="button" id="sPlus" aria-label="More servings">+</button></span><label class="servset">or type <input id="sNum" type="number" inputmode="decimal" min="0.5" step="any" aria-label="${parseFloat(r.servings)?'How many servings':'How many times the amounts'}" placeholder="${parseFloat(r.servings)?esc(fmt(parseFloat(r.servings)*fac(r))):'2'}">${parseFloat(r.servings)?'':'×'}</label>${r.time?`<span>Time <b>${esc(r.time)}</b></span>`:''}<span><b>${r.ingredients.length}</b> ingredient${r.ingredients.length===1?'':'s'}</span><span><b>${r.steps.length}</b> step${r.steps.length===1?'':'s'}</span>${(()=>{const c=recipeCost(r);if(!c){const g=costGap(r);return g.priced?`<span class="rcost status">No cost shown: only ${g.priced} of ${g.need} main ingredients ${g.priced===1?"has":"have"} a price, so it would look too cheap.</span>`:''}const f=fac(r);
    /* the total follows the servings you pick; per serving stays the same */
    return `<span class="rcost">Rough cost <b>${money(c.mine*f)}</b>${c.per!=null?` · <b>${money(c.per)}</b> a ${esc(c.unit)}`:''}${c.total-c.mine>=.005?' (not counting what you always have)':''}${c.full?'':' · some items not priced'}${c.est?` · <span class="status">estimated from ${esc(REGIONS[region()])} prices (${BLS_DATE})</span>`:''}</span>`})()}</div>${fac(r)>1.01?'<p class="status hint batch">Bigger batch? Cook it in extra trays or pans for the same time. If it all goes in one bigger dish, it may need longer, so check it\u2019s done before you take it out.</p>':fac(r)<.99?'<p class="status hint batch">Smaller batch? It may be ready a little sooner, so start checking a few minutes early.</p>':''}
   <div class="row" style="margin-top:12px"><span class="status">Units</span><div class="seg small" role="group" aria-label="Units">${[['orig','As written'],['metric','Metric'],['us','US']].map(([k,n])=>`<button type="button" data-u="${k}" aria-selected="${units===k}">${n}</button>`).join('')}</div></div>
