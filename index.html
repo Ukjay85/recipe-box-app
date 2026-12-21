@@ -61,7 +61,8 @@ button.small{min-height:38px;padding:6px 14px;font-size:15px}
 .readyby{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--soft);font-size:15px}.readyby input{min-height:40px;border:1px solid var(--line);border-radius:10px;padding:4px 8px;font:inherit;color:var(--ink);background:var(--bg)}.readyby b{color:var(--ink)}
 .remind{background:#fff3cf;color:#4a3700;border-radius:16px;padding:12px 16px;margin:0 0 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.remind p{margin:0;flex:1;min-width:200px}.remind button{background:#fff;color:#4a3700}
 .dietwarn{background:#fde4df;color:#6b1a0c;border-radius:14px;padding:12px 16px;margin-top:12px}.dietwarn ul{margin:6px 0 0;padding-left:20px}
-.ing li.flag label::after{content:" ⚠";color:var(--tom)}
+.allergen{display:inline-block;margin-left:4px;padding:0 8px;border-radius:99px;background:#fde4df;color:#8a2412;font-size:13px;font-weight:600;vertical-align:1px}.allergen::before{content:"⚠ "}
+.ing li.flag label:not(:has(.allergen))::after{content:" ⚠";color:var(--tom)}
 .chips button.on{background:var(--basil);color:#fff}
 .bigrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}.bigrow input,.dietbox input{width:22px;height:22px;accent-color:var(--basilInk)}
 .panrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--soft);font-size:15px}.panrow select{min-height:40px;border:1px solid var(--line);border-radius:10px;padding:4px 8px;font:inherit;color:var(--ink);background:var(--bg)}
@@ -566,6 +567,9 @@ const DIETS=[
  ['soy','Soy',/\b(soy|soya|tofu|edamame|miso|tamari)\b/,null,'coconut aminos instead of soy sauce'],
  ['sesame','Sesame',/\b(sesame|tahini)\b/,null,'sunflower seed butter instead of tahini; leave the seeds out'],
  ['veg','Vegetarian',/\b(chicken|beef|pork|lamb|bacon|sausages?|mince|turkey|ham|steaks?|chorizo|pancetta|salami|prosciutto|veal|duck|gelatine?|anchov\w*|fish sauce|chicken (stock|broth)|beef (stock|broth))\b/,null,'beans, lentils, mushrooms or tofu, and vegetable stock']];
+/* the serious, common allergens get a small note on the ingredient for everyone */
+const BIG_ALLERGENS=['peanuts','nuts','shellfish','fish','sesame'];
+function allergenOf(item){const t=String(item).toLowerCase();return DIETS.filter(d=>BIG_ALLERGENS.includes(d[0])).filter(([k,l,re,not])=>re.test(t.replace(not||/^$/g,' '))).map(d=>d[1].toLowerCase())}
 function dietHits(r){
  const on=extras.diet||[];if(!on.length)return[];
  return DIETS.filter(d=>on.includes(d[0])).map(([k,label,re,not,swap])=>{const items=r.ingredients.filter(i=>{const t=String(i.item).toLowerCase().replace(not||/^$/g,' ');return re.test(t)});return items.length?{k,label,swap,items}:null}).filter(Boolean);
@@ -814,7 +818,7 @@ function drawRec(){
   ${totalMins(r)?`<div class="readyby"><label for="readyAt">Ready by</label><input type="time" id="readyAt" value="${esc(readyAt)}"><span id="readyOut"></span></div>`:''}
   <div class="rbtns"><button class="p cookbtn" id="cookBtn" type="button">Cook hands-free</button>${VID.test(r.source||'')?`<a class="vidbtn" href="${esc(r.source)}" target="_blank" rel="noopener">▶ Watch video</a>`:''}<button class="g" id="toShop" type="button">Add to shopping list</button><button class="g" id="sendRec" type="button">Send recipe</button><span class="status" id="shopMsg" aria-live="polite"></span></div>
   <div class="cols">
-   <div class="ing"><h3>Ingredients</h3><ul>${(()=>{const fl=new Set(dietHits(r).flatMap(h=>h.items));return r.ingredients.map((i,n)=>`<li class="${fl.has(i)?'flag ':''}${ingUsed(r,n)?'got':''}"><input type="checkbox" id="ing${n}"${ingUsed(r,n)?' checked':''}><label for="ing${n}">${i.qty?`<span class="q">${esc(iq(r,i))}</span> `:''}${esc(i.item)}</label><button type="button" class="swap" data-swap="${n}" aria-label="Substitutes for ${esc(i.item.split(',')[0])}">Swap?</button><div class="swapans hidden" id="sw${n}" aria-live="polite"></div></li>`).join('')})()}</ul></div>
+   <div class="ing"><h3>Ingredients</h3>${r.ingredients.some(i=>allergenOf(i.item).length)?'<p class="status">⚠ marks peanuts, tree nuts, fish, shellfish and sesame, going by the words in the recipe. Always check labels on packaged foods.</p>':''}<ul>${(()=>{const fl=new Set(dietHits(r).flatMap(h=>h.items));return r.ingredients.map((i,n)=>`<li class="${fl.has(i)?'flag ':''}${ingUsed(r,n)?'got':''}"><input type="checkbox" id="ing${n}"${ingUsed(r,n)?' checked':''}><label for="ing${n}">${i.qty?`<span class="q">${esc(iq(r,i))}</span> `:''}${esc(i.item)}${(a=>a.length?` <small class="allergen">${esc(a.join(', '))}</small>`:'')(allergenOf(i.item))}</label><button type="button" class="swap" data-swap="${n}" aria-label="Substitutes for ${esc(i.item.split(',')[0])}">Swap?</button><div class="swapans hidden" id="sw${n}" aria-live="polite"></div></li>`).join('')})()}</ul></div>
    <div><h3>Method</h3><ol class="steps">${r.steps.map(s=>{const u=usesText(r,s);return `<li><div>${esc(stepText(r,s))}${u?`<div class="uses">Uses: ${esc(u)}</div>`:''}</div></li>`}).join('')}</ol>
    ${r.tips&&r.tips.length?`<div class="tips"><b>Tips</b><ul>${r.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}
    ${r.source?`<p class="status">From <a href="${esc(r.source)}">${esc(r.source.replace(/^https:\/\/(www\.)?/,'').split('/')[0])}</a></p>`:''}
