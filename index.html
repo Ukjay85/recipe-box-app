@@ -1402,6 +1402,7 @@ function go(d){
  let extra='';
  /* reaching the end counts as having made it (once per cooking session) */
  if(step>=r.steps.length&&!r.example&&!cookedThisTime){cookedThisTime=true;const x=recipes.find(y=>y.id===r.id);if(x)put({...x,cooked:[...(x.cooked||[]),Date.now()].slice(-50)})}
+ {const stale=timers.filter(x=>x.ready&&x.si!==step);if(stale.length){for(let i=timers.length-1;i>=0;i--)if(stale.includes(timers[i]))timers.splice(i,1);drawTimers()}}
  if(d>0&&step<r.steps.length){const list=cookTimers(r.steps[step]);
   if(list.length>1){
    const made=list.slice(0,4).map((x,k)=>addTimer(step,x.m,'',true,{...x,key:k+1})?timers[timers.length-1]:null).filter(Boolean);
@@ -1769,7 +1770,7 @@ function run0(c){
  if(held&&(c==='next'||c==='start')){const h=held;held=null;const back=timers.filter(x=>(h.tids||[]).includes(x.id)&&x.paused);back.forEach(x=>tTap(x.id,'p'));const t=back[0];if(step<0)go(1);else say((t?(back.length>1?'Okay, your timers are running again. ':`Okay, the timer is running again with ${clock(t.left)} to go. `):'Okay. ')+h.rest);return}
  held=null;
  if(c==='start'){if(step<0){go(1);return}
-  const ready=timers.filter(x=>x.ready);if(!ready.length){say(spokenStep());return}
+  const ready=timers.filter(x=>x.ready&&x.si===step);if(!ready.length){say(spokenStep());return}
   const heard=wordsOf(lastHeard||'');
   if(ready.length>1&&heard.some(w=>/^(both|all|everything|together)$/.test(w))){ready.forEach(x=>tTap(x.id,'p'));say(`${ready.length===2?'Both':'All '+ready.length} timers started.`);return}
   const t=ready.find(x=>x.say&&wordsOf(x.say).some(w=>w.length>2&&heard.some(h=>h===w||h===w.replace(/(es|s)$/,'')||h+'s'===w||h+'es'===w)))||ready[0];
