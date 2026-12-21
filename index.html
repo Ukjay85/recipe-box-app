@@ -67,7 +67,7 @@ button.small{min-height:38px;padding:6px 14px;font-size:15px}
 .bigrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px}.bigrow input,.dietbox input{width:22px;height:22px;accent-color:var(--basilInk)}
 .panrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--soft);font-size:15px}.panrow select{min-height:40px;border:1px solid var(--line);border-radius:10px;padding:4px 8px;font:inherit;color:var(--ink);background:var(--bg)}
 .pannote{flex-basis:100%;color:var(--ink)}
-:root.big{zoom:1.18;--soft:var(--ink)}:root.big .status{opacity:1}
+:root{zoom:1.18;--soft:light-dark(#3f4943,#c4cec7)}:root.big{zoom:1.32;--soft:var(--ink)}:root.big .status{opacity:1}
 .tready{margin:0 0 6px;font-weight:700}
 .need li[data-ing]{cursor:pointer}.need li.got{text-decoration:line-through;opacity:.6}
 .allIng{margin-top:12px}.allIng summary{cursor:pointer;font-weight:700;padding:6px 0}.allIng summary span{font-weight:400;opacity:.8}
@@ -386,8 +386,8 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
      <select id="regionSel" aria-label="Which area's average prices"></select>
     </div>
     <div class="kset">
-     <label class="bigrow"><input type="checkbox" id="bigText"> <b>Big text</b></label>
-     <p class="status">Larger, darker writing everywhere.</p>
+     <label class="bigrow"><input type="checkbox" id="bigText"> <b>Extra big text</b></label>
+     <p class="status">Even larger, darker writing everywhere.</p>
     </div>
    </div>
    <div class="files">
@@ -521,7 +521,7 @@ const DEV=ON_PC?'computer':'phone';
 function devWords(){if(!ON_PC)return;const PH=/\b(this|your|to|from|a new) phone('s)?\b/gi;
  for(const el of document.querySelectorAll('#saveNote,#kitchen>p.status,.files h3,.files p.status,#saveAll,label[for=openFile]'))
   for(const n of el.childNodes)if(n.nodeType===3&&/phone/i.test(n.nodeValue))n.nodeValue=n.nodeValue.replace(PH,(m,w,x)=>w+' computer'+(x||''))}
-try{if(localStorage.getItem('recipebox.big')==='1')document.documentElement.classList.add('big')}catch(e){}
+try{if(localStorage.getItem('recipebox.big2')==='1')document.documentElement.classList.add('big')}catch(e){}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 const EXAMPLE={id:'example',example:true,title:'Lemon garlic chicken traybake',servings:'4',time:'50 min',
@@ -741,7 +741,7 @@ $('#regionSel').addEventListener('change',e=>{try{localStorage.setItem('recipebo
 $('#dietChips').addEventListener('click',e=>{const b=e.target.closest('[data-diet]');if(!b)return;const k=b.dataset.diet,l=extras.diet=extras.diet||[];const i=l.indexOf(k);if(i>=0)l.splice(i,1);else l.push(k);saveExtras();drawKitchen()});
 $('#staples').addEventListener('click',e=>{const b=e.target.closest('[data-unstaple]');if(!b)return;extras.staples=(extras.staples||[]).filter(x=>x!==b.dataset.unstaple);saveExtras();drawKitchen()});
 $('#stapleForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#stapleAdd').value.trim();if(!v)return;const k=shopKey(v);extras.staples=extras.staples||[];if(k&&!extras.staples.includes(k))extras.staples.push(k);$('#stapleAdd').value='';saveExtras();drawKitchen()});
-$('#bigText').addEventListener('change',e=>{document.documentElement.classList.toggle('big',e.target.checked);try{localStorage.setItem('recipebox.big',e.target.checked?'1':'0')}catch(x){}});
+$('#bigText').addEventListener('change',e=>{document.documentElement.classList.toggle('big',e.target.checked);try{localStorage.setItem('recipebox.big2',e.target.checked?'1':'0')}catch(x){}});
 
 /* ---------- defrost reminder: tomorrow's planned meat or fish ---------- */
 const FROZEN=/\b(chicken|beef|pork|lamb|turkey|sausages?|mince|ground (beef|turkey|pork|lamb)|steaks?|salmon|cod|haddock|fish|shrimp|prawns?|bacon|ham|chops?|ribs|meatballs)\b/i;
