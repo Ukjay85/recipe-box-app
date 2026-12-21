@@ -329,6 +329,7 @@ header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .lo-note{margin:4px 0;font-size:14px;color:var(--basilInk)}
 .lo-pick{margin-top:6px;font-size:14px;min-height:36px}
 .lo-day{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--leaf);border-radius:10px;padding:6px 10px;margin:6px 0}
+.tsel{min-height:42px;font-size:16px;padding:6px 10px;border-radius:10px}
 </style>
 </head>
 <body>
@@ -754,6 +755,10 @@ $('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if
 /* What's for dinner?: one of your own recipes, leaning towards ones not made lately, favourites and high ratings */
 const totalMins=r=>{const t=String(r.time||'').toLowerCase();let m=0;const h=t.match(/(\d+(?:\.\d+)?)\s*(?:h|hour)/),mm=t.match(/(\d+)\s*(?:m|min)/);if(h)m+=parseFloat(h[1])*60;if(mm)m+=+mm[1];return m};
 /* Ready by: when to start so it's done on time (and for a day's plan, when to start each dish so they finish together) */
+/* time choices every 15 minutes, 5 am to midnight; an odd saved time is rounded to the nearest quarter hour */
+function timeOpts(v,blank){const r=v?(t=>{let [h,m]=t.split(':').map(Number);m=Math.round(m/15)*15;if(m===60){h=(h+1)%24;m=0}return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')})(v):'';
+ let o=blank?`<option value=""${r?'':' selected'}>Pick a time</option>`:'';for(let h=5;h<24;h++)for(let m=0;m<60;m+=15){const t=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0'),d=new Date(2000,0,1,h,m);
+  o+=`<option value="${t}"${t===r?' selected':''}>${d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</option>`}return o}
 let readyAt=(()=>{try{return localStorage.getItem('recipebox.readyAt')||'18:00'}catch(e){return '18:00'}})();
 const hhmm=d=>d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
 function startPlan(list){
@@ -1104,7 +1109,7 @@ function drawRec(){
   ${(()=>{const h=dietHits(r),has=h.filter(x=>x.items.length),may=h.filter(x=>!x.items.length);const nm=l=>esc(l.map(i=>i.item.split(',')[0]).join(', '));
    return h.length?`<div class="dietwarn"><b>⚠ Heads up: ${has.length?'this has '+andList(has.map(x=>esc(x.label.toLowerCase()))):''}${has.length&&may.length?', and it ':''}${may.length?(has.length?'':'this ')+'may have '+andList(may.map(x=>esc(x.label.toLowerCase()))):''}.</b><ul>${h.map(x=>(x.items.length?`<li><b>${nm(x.items)}</b>: try ${esc(x.swap)}.</li>`:'')+(x.maybe.length?`<li><b>${nm(x.maybe)}</b>: store-bought ones often have ${esc(MAYW[x.k][0])}. Check the label, or look for ${esc(MAYW[x.k][1])}.</li>`:'')).join('')}</ul></div>`:''})()}
   ${panRow(r)}
-  ${totalMins(r)?`<div class="readyby"><label for="readyAt">Ready by</label><input type="time" id="readyAt" value="${esc(readyAt)}"><span id="readyOut"></span></div>`:''}
+  ${totalMins(r)?`<div class="readyby"><label for="readyAt">Ready by</label><select id="readyAt" class="tsel">${timeOpts(readyAt)}</select><span id="readyOut"></span></div>`:''}
   <div class="rbtns"><button class="p cookbtn" id="cookBtn" type="button">Cook hands-free</button>${VID.test(r.source||'')?`<a class="vidbtn" href="${esc(r.source)}" target="_blank" rel="noopener">▶ Watch video</a>`:''}<button class="g" id="toShop" type="button">Add to shopping list</button><button class="g" id="sendRec" type="button">Send recipe</button><span class="status" id="shopMsg" aria-live="polite"></span></div>
   <div class="cols">
    <div class="ing"><h3>Ingredients</h3>${r.ingredients.some(i=>allergenOf(i.item).length)?'<p class="status">⚠ marks peanuts, tree nuts, fish, shellfish and sesame, going by the words in the recipe. Always check labels on packaged foods.</p>':''}<ul>${(()=>{const fl=new Set(dietHits(r).flatMap(h=>[...h.items,...h.maybe]));return r.ingredients.map((i,n)=>`<li class="${fl.has(i)?'flag ':''}${ingUsed(r,n)?'got':''}"><input type="checkbox" id="ing${n}"${ingUsed(r,n)?' checked':''}><label for="ing${n}">${i.qty?`<span class="q">${esc(iq(r,i))}</span> `:''}${esc(i.item)}${(a=>a.length?` <small class="allergen">${esc(a.join(', '))}</small>`:'')(allergenOf(i.item))}</label><button type="button" class="swap" data-swap="${n}" aria-label="Substitutes for ${esc(i.item.split(',')[0])}">Swap?</button><div class="swapans hidden" id="sw${n}" aria-live="polite"></div></li>`).join('')})()}</ul></div>
@@ -1370,7 +1375,7 @@ extras.left=extras.left||{};
 const whenOf=(k,r)=>{const w=extras.when[k+'|'+r.id];return w!=null?w:NOTDINNER.includes(r.category)?'':readyAt};
 const fmtMins=m=>m>=60?`${Math.floor(m/60)} hr${m%60?' '+m%60+' min':''}`:`${m} min`;
 function planTimes(k,r){
- const w=whenOf(k,r),m=totalMins(r),key=esc(k+'|'+r.id),inp=`<label class="readyby"><span>Ready by</span><input type="time" data-when="${key}" value="${esc(w)}" aria-label="Ready by, ${esc(r.title)}"></label>`;
+ const w=whenOf(k,r),m=totalMins(r),key=esc(k+'|'+r.id),inp=`<label class="readyby"><span>Ready by</span><select class="tsel" data-when="${key}" aria-label="Ready by, ${esc(r.title)}">${timeOpts(w,1)}</select></label>`;
  if(!m)return `<div class="pl-time">${inp}<button type="button" class="linkish" data-open="${esc(r.id)}">Add how long it takes</button></div>`;
  if(!w)return `<div class="pl-time">${inp}<span>Takes ${fmtMins(m)}. Pick a time to see when to start.</span></div>`;
  const [hh,mm]=w.split(':').map(Number),end=new Date(k+'T00:00:00');end.setHours(hh,mm||0,0,0);const start=new Date(end-m*6e4),late=k===dkey(new Date())&&start<Date.now()&&end>Date.now();
