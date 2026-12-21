@@ -1361,6 +1361,8 @@ function drawPlan(){
  for(const k of Object.keys(extras.plan))if(k<today)delete extras.plan[k];
  for(const k of Object.keys(extras.when))if(k.slice(0,10)<today)delete extras.when[k];
  const rs=all().filter(r=>!r.example);
+ /* the "add this week" button only shows once something is planned */
+ $('#planShop').classList.toggle('hidden',!keys.some(k=>(extras.plan[k]||[]).some(byId)));
  if(!rs.length){$('#days').innerHTML='<div class="planempty"><p><b>Save a recipe first.</b> Then you can pick what to cook each day here.</p><button type="button" class="p" data-golib="1">Go to Recipes</button></div>';return}
  $('#days').innerHTML=weekDays().map((d,n)=>{const k=keys[n],ids=(extras.plan[k]||[]).filter(byId);
   return `<div class="day${n===0?' today':''}"><h3>${n===0?'Today':n===1?'Tomorrow':d.toLocaleDateString(undefined,{weekday:'long'})} <span class="status">${esc(d.toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</span></h3>
