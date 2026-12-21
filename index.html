@@ -452,7 +452,7 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
   <div class="answer hidden" id="answer" aria-live="polite"></div>
   <div class="mic" id="mic"><span class="dot"></span><span id="micText">Microphone off</span><button id="micBtn" type="button" class="hidden">Listen</button></div>
   <div class="heard" id="heard"></div>
-  <details class="say"><summary>Voice commands</summary><p>Say <b>start</b> (or go, ready), <b>next</b> (or done, continue, move on), <b>back</b> (or previous), <b>repeat</b> (or say that again, pardon), <b>pause</b> (or wait, hold on, one sec), <b>stop</b> (or quiet, that's enough), or <b>ingredients</b>. Say <b>talk slower</b>, <b>talk faster</b> or <b>normal speed</b> to change how fast she reads. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. On oven and stove steps a timer gets ready by itself; say <b>start</b> once the pan is in. Say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Several timers can run at once; say <b>"cancel the rice timer"</b> to stop one by name.</p></details>
+  <details class="say"><summary>Voice commands</summary><p>Say <b>start</b> (or go, let's go, ready), <b>next</b> (or next step, done, step done, finished, move on, what's next), <b>back</b> (or go back, previous, last step), <b>repeat</b> (or say that again, one more time, pardon), <b>pause</b> (or wait, hold on, one sec, not yet), <b>stop</b> (or quiet, stop talking, that's enough), or <b>ingredients</b> (or what do I need). Say <b>talk slower</b>, <b>talk faster</b> or <b>normal speed</b> to change how fast she reads. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. On oven and stove steps a timer gets ready by itself; say <b>start</b> once the pan is in. Say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Several timers can run at once; say <b>"cancel the rice timer"</b> to stop one by name.</p></details>
   <div class="cbtns">
    <button id="cBack" type="button">Back</button>
    <button id="cRep" type="button">Repeat</button>
@@ -1634,14 +1634,15 @@ function micOn(){
 $('#micBtn').onclick=micOn;
 const CMDS=[[/\b(slower|slow down|too fast)\b/,'slower'],[/\b(faster|speed up|quicker|too slow)\b/,'faster'],[/\b(normal|regular|usual) (speed|pace)\b/,'normalspeed'],
  [/\b(cancel|stop|skip|end) (the )?(timer|alarm)\b/,'tcancel'],
- [/\b(pause|wait|hold on|hang on|hold up|one sec|one second|one moment|just a sec|just a second|just a moment|give me a (sec|second|minute|moment))\b/,'hold'],
+ [/\b(pause|wait|hold on|hang on|hold up|not yet|one sec|one second|one moment|just a sec|just a second|just a moment|wait a sec|wait a second|wait a minute|give me a (sec|second|minute|moment))\b/,'hold'],
  [/\b(reset|restart|start over)( the)? (timer|alarm)\b|\b(timer|alarm) (reset|restart|start over)\b/,'treset'],[/\b(start|begin)\b(?!.*\b\d)(?=.*\b(timers?|alarms?|both|all)\b)/,'start'],[/\b(timer|alarm)\b/,'timer'],
- [/\b(go back|back|previous|last step|step back)\b/,'back'],
- [/\b(repeat|again|say that again|what was that|pardon|come again|what did you say|one more time)\b/,'repeat'],
- [/\b(start|begin|go|go ahead|let's go|lets go|i'm ready|im ready|ready)\b/,'start'],
- [/\b(done|continue|next|skip|finished|ok next|okay next|resume|carry on|keep going|move on|what's next|whats next|got it)\b/,'next'],
- [/\b(ingredients)\b/,'ing'],
- [/\b(stop|quiet|be quiet|shush|shh+|that's enough|thats enough|enough|silence)\b/,'stop']];
+ [/\b(go back|back up|back|previous|last step|step back|step before|before that)\b/,'back'],
+ [/\b(repeat|again|say that again|read that again|one more time|what was that|pardon|come again|what did you say|i missed that|didn'?t catch that|didn'?t hear)\b/,'repeat'],
+ [/\b(go on|next step|step done|step's done|steps done|that's done|thats done|it's done|its done|ready for the next|on to the next|onto the next)\b/,'next'],
+ [/\b(start|begin|go|go ahead|let's go|lets go|let's start|lets start|let's begin|lets begin|let's do it|lets do it|let's cook|lets cook|start cooking|i'm ready|im ready|ready)\b/,'start'],
+ [/\b(done|i'm done|im done|all done|did it|done that|continue|next|skip|finished|i'm finished|im finished|ok next|okay next|resume|carry on|keep going|move on|moving on|what's next|whats next|what now|then what|got it|proceed)\b/,'next'],
+ [/\b(ingredients|ingredient list|what do i need)\b/,'ing'],
+ [/\b(stop|stop talking|quiet|be quiet|shush|shh+|shut up|that's enough|thats enough|enough|silence)\b/,'stop']];
 let lastHeard='',asking=null;
 const QWORD=/^(how|what|what's|whats|when|where|which|why|who|can|could|should|shall|do|does|did|is|are|will|would|may|hey claude|question)\b/;
 /* questions while cooking: answered from this recipe, short enough to hear */
