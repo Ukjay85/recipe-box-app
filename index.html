@@ -1760,7 +1760,10 @@ function hear(text,final,seg){
  /* a new bit of speech starts fresh. Chrome on a computer doesn't always close off the last bit,
     which used to leave a second "stop" or "start" looking like the old one and get ignored */
  const now_=Date.now(),same=firedAt&&words.slice(0,firedAt).join(' ')===firedWords;
- const newBit=seg!=null?seg!==lastSeg:(firedAt>words.length||(firedAt&&!same)||(!final&&now_-heardAt>2500));
+ /* a new phrase: a new piece from the mic, or (Chrome sometimes reuses the same piece) a pause of over a second
+    before the words start again, or the words no longer start with what was already acted on */
+ const gap=!final&&now_-heardAt>1200,
+  newBit=seg!=null?(seg!==lastSeg||gap||(firedAt&&!same)):(firedAt>words.length||(firedAt&&!same)||(!final&&now_-heardAt>2500));
  heardAt=now_;if(seg!=null)lastSeg=seg;if(newBit){firedAt=0;fired=false}
  const tail=words.slice(firedAt).slice(-4).join(' ');
  const done=()=>{if(final){firedAt=0;fired=false}};
