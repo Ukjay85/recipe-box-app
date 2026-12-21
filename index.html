@@ -502,7 +502,11 @@ const ingText=(r,i)=>(i.qty?iq(r,i)+' ':'')+i.item;
 function servLabel(r){const b=parseFloat(r.servings),f=fac(r);return b?`Serves <b>${esc(fmt(b*f))}</b>`:`<b>${esc(fmt(f))}×</b> amounts`}
 function bump(r,d){
  const b=parseFloat(r.servings),f=fac(r);
- if(b){const n=Math.max(1,Math.round(b*f)+d);scale[r.id]=n/b}else scale[r.id]=Math.max(.5,f+d/2);
+ /* small recipes move one serving at a time; bigger ones in half batches
+    (24 cookies -> 36 -> 48), or whole batches when half would be an odd number */
+ if(b&&b<4){scale[r.id]=Math.max(1,Math.round(b*f)+d)/b;return}
+ const g=b&&b%2?1:.5,k=d>0?Math.floor(f/g+1e-9)+1:Math.ceil(f/g-1e-9)-1;
+ scale[r.id]=Math.max(.5,k*g);
 }
 function setServ(r,n){const b=parseFloat(r.servings);scale[r.id]=b?n/b:n}
 function drawRec(){
