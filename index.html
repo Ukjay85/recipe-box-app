@@ -356,6 +356,8 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
     <p class="status">These stay off your shopping list.</p>
     <div class="chips" id="staples"></div>
     <form class="row" id="stapleForm"><input type="text" id="stapleAdd" placeholder="e.g. flour, olive oil" aria-label="Something you always have" style="flex:1;min-width:160px"><button type="submit" class="g">Add</button></form>
+    <label class="bigrow" for="regionSel"><b>Prices</b> <select id="regionSel" aria-label="Which area's average prices"></select></label>
+    <p class="status">Recipes without prices get a rough cost from average US grocery prices (US Bureau of Labor Statistics). Pick your area.</p>
     <label class="bigrow"><input type="checkbox" id="bigText"> <b>Big text</b> <span class="status">Larger, darker writing everywhere</span></label>
    </div>
    <div class="files">
@@ -532,19 +534,83 @@ function ago(t){
  const n=Math.round((d0-d)/864e5);
  return n<=0?'today':n===1?'yesterday':n<7?n+' days ago':n<14?'last week':n<60?Math.round(n/7)+' weeks ago':n<365?Math.round(n/30)+' months ago':'over a year ago';
 }
-/* rough cost, from prices written on the ingredient lines, e.g. "1 cup flour ($0.12)" */
+/* average US grocery prices: US Bureau of Labor Statistics, November 2026. [US, Northeast, Midwest, South, West]; 0 = not published there */
+const BLS={"701111":[0.53,0,0,0.48,0],"701312":[1.11,0,0,1.24,0.88],"701322":[1.4,0,0,1.29,1.62],"702111":[1.88,1.92,1.66,1.76,2.23],"702212":[2.81,0,0,0,2.74],"703111":[6.73,0,0,6.8,0],"703112":[6.76,6.7,6.58,6.3,7.34],"703432":[8.79,0,0,8.63,0],"703511":[10.0,0,0,9.95,0],"703613":[13.93,0,12.62,13.48,17.95],"704111":[6.36,7.11,6.23,5.92,6.57],"704212":[4.63,4.27,4.57,4.62,4.99],"704312":[5.12,4.38,5.35,5.46,4.86],"706111":[2.01,2.21,2.12,1.89,2.07],"706212":[1.7,0,0,1.69,1.71],"708111":[2.3,0,3.63,2.38,0],"709112":[4.19,0,0,3.94,4.55],"FJ1101":[3.62,0,0,0,3.75],"710212":[5.78,0,5.67,5.43,6.51],"FS1101":[3.73,0,0,0,0],"711211":[0.65,0.69,0.6,0.6,0.72],"711311":[1.72,1.63,1.88,1.5,1.45],"711412":[2.14,2.08,2.46,2.25,1.87],"711415":[3.53,0,0,3.49,0],"712112":[0.96,0.99,0.85,0.98,1.01],"712211":[1.96,0,0,0,0],"712311":[2.53,3.35,2.34,2.32,1.62],"FL2101":[3.75,3.74,0,4.68,4.14],"715211":[0.93,0,0,1.04,0.94],"717311":[9.33,0,0,9.28,0],"FF1101":[4.02,3.88,3.85,3.92,4.42],"FJ4101":[1.65,1.66,0,1.66,0],"FD3101":[4.23,3.82,4.3,4.22,4.51]};
+const BLS_DATE='November 2026',REGIONS=['US average','Northeast','Midwest','South','West'];
+const region=()=>{try{return +(localStorage.getItem('recipebox.region')||0)}catch(e){return 0}};
+const blsPrice=c=>{const r=BLS[c];return r?(r[region()]||r[0]):0};
+/* [ingredient words, BLS item, sold per: lb | doz | gal | pint12 (12 oz) | oz8, grams per cup, pounds for one] */
+const BLSMAP=[
+ [/\b(all[- ]purpose |plain |white |bread |self[- ]rising )?flour\b(?!.*\b(almond|coconut|rice|corn|tortilla)\b)/,'701111','lb',125],
+ [/\b(long[- ]grain |white |jasmine |basmati )?rice\b(?! (vinegar|wine|noodle|paper|cake))/,'701312','lb',185],
+ [/\b(spaghetti|macaroni|penne|pasta|linguine|fettuccine|rigatoni|fusilli|elbow noodles|egg noodles)\b/,'701322','lb',100,0],
+ [/\bwhole[- ]wheat bread\b/,'702212','lb',0,.06],
+ [/\b(white )?bread\b(?! ?crumbs| flour)|\bsandwich bread\b/,'702111','lb',0,.06],
+ [/\bground (beef|chuck)\b|\bminced beef\b|\bbeef mince\b/,'703112','lb',225],
+ [/\b(stew(ing)? beef|beef (for )?stew|beef chuck|chuck roast)\b/,'703432','lb',0,.5],
+ [/\bround steak\b/,'703511','lb',0,.5],
+ [/\b(sirloin|steak|beef fillet|ribeye|rib[- ]eye|strip steak)\b/,'703613','lb',0,.5],
+ [/\bbacon\b/,'704111','lb',0,.06],
+ [/\bpork chops?\b/,'FD3101','lb',0,.4],
+ [/\bham\b/,'704312','lb',140,.06],
+ [/\bchicken breasts?\b(?! *(stock|broth))/,'FF1101','lb',140,.5],
+ [/\bchicken (legs?|thighs?|drumsticks?)\b/,'706212','lb',0,.3],
+ [/\b(whole chicken|chicken(?! (stock|broth|bouillon|seasoning)))\b/,'706111','lb',140,3.5],
+ [/\beggs?\b(?! ?(noodles|plant|roll|wash))/,'708111','doz',0,1],
+ [/\b(skim|low[- ]fat|reduced[- ]fat|2%|1%) milk\b/,'FJ1101','gal',0],
+ [/\b(whole )?milk\b(?! chocolate| powder)(?!.*\b(coconut|almond|oat|soy|condensed|evaporated)\b)/,'709112','gal',0],
+ [/\b(cheddar|cheese)\b(?!.*\b(cream|parmesan|feta|ricotta|mozzarella|cottage|goat|blue)\b)/,'710212','lb',113,.25],
+ [/\bbutter\b(?!milk|nut|scotch| beans)(?!.*\bpeanut\b)/,'FS1101','lb',227,0],
+ [/\bbananas?\b/,'711211','lb',225,.4],
+ [/\boranges?\b(?! (juice|zest|extract))/,'711311','lb',180,.4],
+ [/\blemons?\b(?! (zest|extract))/,'711412','lb',0,.25],
+ [/\bstrawberr(y|ies)\b/,'711415','pint12',150,.04],
+ [/\bpotato(es)?\b(?! (chips|starch|flakes))/,'712112','lb',150,.5],
+ [/\biceberg( lettuce)?\b|\blettuce\b(?!.*romaine)/,'712211','lb',50,1.25],
+ [/\bromaine\b/,'FL2101','lb',50,.6],
+ [/\btomato(es)?\b(?! (paste|sauce|puree|purée|ketchup|soup))(?!.*\b(canned|tin|can)\b)/,'712311','lb',180,.33],
+ [/^(?!.*\b(brown|powdered|icing|confectioners|coconut|maple)\b).*\bsugar\b/,'715211','lb',200],
+ [/\bcoffee\b(?! (cream|liqueur))/,'717311','lb',85],
+ [/\byogh?urt\b/,'FJ4101','oz8',245,.375]];
+/* tiny amounts that barely change the cost: not counted against "some items not priced" */
+const BITS=/\b(salt|pepper|peppercorns|spices?|paprika|cumin|cinnamon|nutmeg|oregano|thyme|basil|parsley|rosemary|chilli|chili flakes|cayenne|curry powder|turmeric|ginger|vanilla|extract|baking (soda|powder)|bicarbonate|yeast|bay lea(f|ves)|cloves?|garlic powder|onion powder|seasoning|sprinkles|food colou?ring|water|ice|cooking spray|oil)\b/i;
+const UNITLB={lb:1,lbs:1,pound:1,pounds:1,oz:1/16,ounce:1/16,ounces:1/16,g:1/453.6,gram:1/453.6,grams:1/453.6,kg:2.2046,kilogram:2.2046,kilograms:2.2046};
+const UNITCUP={cup:1,cups:1,c:1,tbsp:1/16,tablespoon:1/16,tablespoons:1/16,tsp:1/48,teaspoon:1/48,teaspoons:1/48,ml:1/236.6,l:4.227,litre:4.227,liter:4.227,litres:4.227,liters:4.227,pint:2,pints:2,quart:4,quarts:4,gallon:16,gallons:16};
+/* a guess at the cost of one ingredient line from the average prices; null if we can't tell */
+function estPrice(i){
+ const name=String(i.item||'').toLowerCase().split(/,|\(/)[0],row=BLSMAP.find(([re])=>re.test(name));if(!row)return null;
+ const [,code,per,gpc,each]=row,price=blsPrice(code);if(!price)return null;
+ const q=String(i.qty||'').toLowerCase().replace(/(\d)\s+([½¼¾⅓⅔⅛])/g,'$1$2').replace(/[–-]\s*[\d½¼¾⅓⅔⅛\/ ]+/,' ').trim(),m=q.match(new RegExp('^'+NUMS+'\\s*([a-z]+)?'));
+ let n=m?num(m[1]):NaN,u=m?(m[2]||'').replace(/\.$/,''):'';
+ if(isNaN(n)){const w=(name+' '+q).match(/\b(a|an|one|two|three|four|five|six)\b/);n=w?({a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6})[w[1]]:NaN}
+ if(isNaN(n)||n<=0)return null;
+ if(per==='doz'){if(u&&!/^(large|medium|small|whole|extra|egg)/.test(u))return null;return price/12*n}
+ if(per==='gal'){const c=UNITCUP[u];if(!c)return null;return price*(n*c)/16}
+ let lb=null;
+ if(UNITLB[u])lb=n*UNITLB[u];
+ else if(UNITCUP[u]&&gpc)lb=n*UNITCUP[u]*gpc/453.6;
+ else if(/^sticks?$/.test(u)&&code==='FS1101')lb=n/4;
+ else if((!u||/^(large|medium|small|whole|slices?|pieces?|heads?|fillets?|breasts?|thighs?|legs?|chops?|strips?|rashers?|loaf|loaves)$/.test(u))&&each!=null&&each>0)lb=n*(u==='loaf'||u==='loaves'?1:each);
+ if(lb==null)return null;
+ const perLb=per==='pint12'?price/.75:per==='oz8'?price*2:price;
+ return perLb*lb;
+}
+/* rough cost, from prices written on the ingredient lines, e.g. "1 cup flour ($0.12)", else the average prices above */
 const PRICE=/\$\s?(\d+(?:\.\d{1,2})?)|(\d+)\s?¢/;
 function recipeCost(r){
- const st=extras.staples||[];let total=0,mine=0,priced=0,need=0;
+ const st=extras.staples||[];let total=0,mine=0,priced=0,need=0,est=0;
  for(const i of r.ingredients||[]){const t=(i.qty||'')+' '+(i.item||''),m=t.match(PRICE),key=shopKey(i.item||'');
-  if(!SKIP.test(key))need++;if(!m)continue;const v=m[1]!=null?parseFloat(m[1]):m[2]/100;priced++;total+=v;if(!st.includes(key))mine+=v}
- if(!priced)return null;
+  const small=SKIP.test(key)||BITS.test(String(i.item||'').split(/,|\(/)[0]);if(!small)need++;
+  let v=m?(m[1]!=null?parseFloat(m[1]):m[2]/100):null;
+  if(v==null){v=estPrice(i);if(v==null)continue;est++}
+  if(!small)priced++;else if(v<.005)continue;total+=v;if(!st.includes(key))mine+=v}
+ if(!priced)return null;   /* nothing but salt and spices priced: not worth a number */
  const sv=parseFloat(r.servings),what=String(r.servings||'').replace(/^[\d\s.\-–to]+/,'').trim().toLowerCase();
  const unit=what&&what.length<16?what.replace(/(cook|brown|p|smooth|zomb|toast|patt)ies$/,m=>m==='patties'?'patty':m.slice(0,-1)).replace(/([^e])ies$/,'$1y').replace(/(ches|shes|oes)$/,m=>m.slice(0,-2)).replace(/s$/,''):'serving';
- return {total,mine,priced,need,per:sv>0?mine/sv:null,unit,full:priced>=need};
+ return {total,mine,priced,need,est,per:sv>0?mine/sv:null,unit,full:priced>=need};
 }
 const money=v=>v<1?Math.round(v*100)+'¢':'$'+v.toFixed(2);
-const costLine=c=>c?`${c.per!=null?money(c.per)+' a '+c.unit+' · '+money(c.mine)+' total':'about '+money(c.mine)}${c.total-c.mine>=.005?' (not counting what you always have)':''}${c.full?'':' · some items not priced'}`:'';
+const costLine=c=>c?`${c.per!=null?money(c.per)+' a '+c.unit+' · '+money(c.mine)+' total':'about '+money(c.mine)}${c.total-c.mine>=.005?' (not counting what you always have)':''}${c.full?'':' · some items not priced'}${c.est?' · estimated':''}`:'';
 function drawChips(){
  const cats=CATS.filter(c=>recipes.some(r=>r.category===c));
  const mine=recipes.filter(r=>!r.example);
@@ -612,7 +678,9 @@ function drawKitchen(){
  const st=extras.staples||[];
  $('#staples').innerHTML=st.length?st.map(x=>`<button type="button" data-unstaple="${esc(x)}" aria-label="Remove ${esc(x)}">${esc(x)} ×</button>`).join(''):'<span class="status">Nothing yet. On the shopping list, tap "Always have" on an item.</span>';
  $('#bigText').checked=document.documentElement.classList.contains('big');
+ $('#regionSel').innerHTML=REGIONS.map((n,k)=>`<option value="${k}"${k===region()?' selected':''}>${n}</option>`).join('');
 }
+$('#regionSel').addEventListener('change',e=>{try{localStorage.setItem('recipebox.region',e.target.value)}catch(x){}drawList()});
 $('#dietChips').addEventListener('click',e=>{const b=e.target.closest('[data-diet]');if(!b)return;const k=b.dataset.diet,l=extras.diet=extras.diet||[];const i=l.indexOf(k);if(i>=0)l.splice(i,1);else l.push(k);saveExtras();drawKitchen()});
 $('#staples').addEventListener('click',e=>{const b=e.target.closest('[data-unstaple]');if(!b)return;extras.staples=(extras.staples||[]).filter(x=>x!==b.dataset.unstaple);saveExtras();drawKitchen()});
 $('#stapleForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#stapleAdd').value.trim();if(!v)return;const k=shopKey(v);extras.staples=extras.staples||[];if(k&&!extras.staples.includes(k))extras.staples.push(k);$('#stapleAdd').value='';saveExtras();drawKitchen()});
@@ -853,7 +921,7 @@ function drawRec(){
   <div class="rhead">${okImg(r.img)?pic(r):''}<h2 class="rtitle">${esc(r.title)}</h2></div>
   <div class="meta"><span class="serv"><button type="button" id="sMinus" aria-label="Fewer servings">−</button><span>${servLabel(r)}</span><button type="button" id="sPlus" aria-label="More servings">+</button></span><label class="servset">or type <input id="sNum" type="number" inputmode="decimal" min="0.5" step="any" aria-label="${parseFloat(r.servings)?'How many servings':'How many times the amounts'}" placeholder="${parseFloat(r.servings)?esc(fmt(parseFloat(r.servings)*fac(r))):'2'}">${parseFloat(r.servings)?'':'×'}</label>${r.time?`<span>Time <b>${esc(r.time)}</b></span>`:''}<span><b>${r.ingredients.length}</b> ingredient${r.ingredients.length===1?'':'s'}</span><span><b>${r.steps.length}</b> step${r.steps.length===1?'':'s'}</span>${(()=>{const c=recipeCost(r);if(!c)return '';const f=fac(r);
    /* the total follows the servings you pick; per serving stays the same */
-   return `<span class="rcost">Rough cost <b>${money(c.mine*f)}</b>${c.per!=null?` · <b>${money(c.per)}</b> a ${esc(c.unit)}`:''}${c.total-c.mine>=.005?' (not counting what you always have)':''}${c.full?'':' · some items not priced'}</span>`})()}</div>${fac(r)>1.01?'<p class="status hint batch">Bigger batch? Cook it in extra trays or pans for the same time. If it all goes in one bigger dish, it may need longer, so check it\u2019s done before you take it out.</p>':fac(r)<.99?'<p class="status hint batch">Smaller batch? It may be ready a little sooner, so start checking a few minutes early.</p>':''}
+   return `<span class="rcost">Rough cost <b>${money(c.mine*f)}</b>${c.per!=null?` · <b>${money(c.per)}</b> a ${esc(c.unit)}`:''}${c.total-c.mine>=.005?' (not counting what you always have)':''}${c.full?'':' · some items not priced'}${c.est?` · <span class="status">estimated from ${esc(REGIONS[region()])} prices (${BLS_DATE})</span>`:''}</span>`})()}</div>${fac(r)>1.01?'<p class="status hint batch">Bigger batch? Cook it in extra trays or pans for the same time. If it all goes in one bigger dish, it may need longer, so check it\u2019s done before you take it out.</p>':fac(r)<.99?'<p class="status hint batch">Smaller batch? It may be ready a little sooner, so start checking a few minutes early.</p>':''}
   <div class="row" style="margin-top:12px"><span class="status">Units</span><div class="seg small" role="group" aria-label="Units">${[['orig','As written'],['metric','Metric'],['us','US']].map(([k,n])=>`<button type="button" data-u="${k}" aria-selected="${units===k}">${n}</button>`).join('')}</div></div>
   ${(()=>{const pl=prepList(r),tl=toolsOf(r);return pl.length||tl.length?`<div class="prep">${pl.length?`<b>Before you start</b><ul>${pl.map(p=>`<li>${esc(convText(p,units))}</li>`).join('')}</ul>`:''}${tl.length?`<b>Pans and tools</b><ul class="tools">${tl.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>`:''})()}
   ${(()=>{const h=dietHits(r);return h.length?`<div class="dietwarn"><b>⚠ Heads up: this has ${h.map(x=>esc(x.label.toLowerCase())).join(', ')}.</b><ul>${h.map(x=>`<li><b>${esc(x.items.map(i=>i.item.split(',')[0]).join(', '))}</b>: try ${esc(x.swap)}.</li>`).join('')}</ul></div>`:''})()}
