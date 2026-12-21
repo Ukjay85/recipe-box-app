@@ -1471,13 +1471,25 @@ function stepMinutes(s){
 }
 const mins=m=>m>=60?(Math.floor(m/60)+' hour'+(m>=120?'s':'')+(m%60?' '+(m%60)+' minutes':'')):m+' minute'+(m===1?'':'s');
 const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+/* the food a step is about, from the recipe's own ingredients: "Add the sage leaves and fry" -> Sage leaves */
+function stepFood(r,si){
+ const st=r&&r.steps[si];if(!st)return '';const tw=wordsOf(stepText?stepText(r,st):st.text).map(w=>w.replace(/(es|s)$/,''));
+ const ings=[...(st.uses||[]).map(i=>r.ingredients[i]).filter(Boolean),...r.ingredients];
+ for(const i of ings){const nm=String(i.item||'').split(/,|\(/)[0].replace(/^((large|small|medium|fresh|frozen|dried|unsalted|salted|chopped|sliced|diced|minced|ground|extra virgin|baby)\s+)+/i,'').trim().toLowerCase();
+  const ws_=wordsOf(nm).filter(w=>w.length>2&&!/^(of|and|the|or)$/.test(w));
+  if(ws_.length&&ws_.some(w=>tw.includes(w.replace(/(es|s)$/,''))))return nm.split(' ').length<=3?nm:ws_[ws_.length-1]}
+ return '';
+}
 function addTimer(si,m,name,wait,info){
  const r=cur();if(!m||(si>=0&&timers.some(t=>t.rid===(r&&r.id)&&t.si===si&&(t.key||0)===((info&&info.key)||0)&&!t.ring)))return false;
  /* every timer says what food it's for: "Chocolate chip cookies · Baking", "Rice" */
- const dish=r?String(r.title||'').replace(/\s*[(:–—-].*$/,'').trim():'';
+ const sf=si>=0?stepFood(r,si):'',dish=sf?sf[0].toUpperCase()+sf.slice(1):'';   /* never the whole recipe name: the food, or just what's happening */
  let food=name,verb='';
  if(si>=0&&info){const f=info.food?info.food[0].toUpperCase()+info.food.slice(1):'';food=f||dish;verb=info.verb;name=(f||dish?(f||dish)+' · ':'')+verb}
- else if(si>=0){food=dish;verb=timerName(r.steps[si],si);name=(dish?dish+' · ':'')+verb}
+ else if(si>=0){const tn=timerName(r.steps[si],si),mm=tn.match(/^(.+?)\s+([a-z]+ing)$/i);
+  /* "Sage crisping" names the food already: show "Sage · Crisping", not the whole recipe name */
+  if(mm){food=mm[1][0].toUpperCase()+mm[1].slice(1);verb=mm[2][0].toUpperCase()+mm[2].slice(1);name=food+' · '+verb}
+  else{food=dish;verb=tn;name=(dish?dish+' · ':'')+verb}}
  else if(!name){const s=r&&step>=0&&r.steps[step],v=s&&TVERB.find(([re])=>re.test(s.text));food=dish;verb=v?v[1]:'';name=dish?dish+(v?' · '+v[1]:''):'Kitchen timer'}
  for(let i=timers.length-1;i>=0;i--)if(timers[i].ring)timers.splice(i,1);   /* finished alarms make room */
  if(timers.length>=6)timers.shift();
