@@ -550,7 +550,7 @@ function drawChips(){
  const mine=recipes.filter(r=>!r.example);
  const opts=[['all','All'],...(mine.some(r=>r.fav)?[['fav','★ Favourites']]:[]),...(mine.some(r=>(r.cooked||[]).length)?[['recent','Recently cooked']]:[]),
   ...(mine.some(r=>{const m=totalMins(r);return m&&m<=30})?[['t30','Under 30 min']]:[]),...(mine.some(r=>{const m=totalMins(r);return m>30&&m<=60})?[['t60','Under 1 hour']]:[]),
-  ...(mine.some(r=>{const c=recipeCost(r);return c&&c.full&&c.mine<10})?[['u10','Under $10']]:[]),...(mine.some(r=>{const c=recipeCost(r);return c&&c.full&&c.mine>=10&&c.mine<20})?[['u20','Under $20']]:[]),...(mine.filter(r=>recipeCost(r)).length>1?[['cheap','Cheapest first']]:[]),...cats.map(c=>['c:'+c,c])];
+  ...(mine.some(r=>{const c=recipeCost(r);return c&&c.full&&c.mine<10})?[['u10','Under $10']]:[]),...(mine.some(r=>{const c=recipeCost(r);return c&&c.full&&c.mine>=10&&c.mine<20})?[['u20','Under $20']]:[]),...(mine.filter(r=>recipeCost(r)).length>1?[['cheap','Cheapest first'],['value','Best value']]:[]),...cats.map(c=>['c:'+c,c])];
  if(!opts.some(o=>o[0]===filter))filter='all';
  $('#chips').innerHTML=opts.length>1?opts.map(([k,n])=>`<button type="button" data-f="${esc(k)}" aria-pressed="${filter===k}">${esc(n)}</button>`).join(''):'';
 }
@@ -690,15 +690,18 @@ function drawList(){
  drawChips();
  const q=$('#find').value.trim().toLowerCase();
  const rs=all().filter(r=>!q||(r.title+' '+r.ingredients.map(i=>i.item).join(' ')+' '+(r.notes||'')+' '+(r.category||'')).toLowerCase().includes(q))
-  .filter(r=>{const m=totalMins(r);return filter==='all'||(filter==='fav'?r.fav:filter==='recent'?(r.cooked||[]).length:filter==='t30'?m&&m<=30:filter==='t60'?m&&m<=60:filter==='u10'?(c=>c&&c.full&&c.mine<10)(recipeCost(r)):filter==='u20'?(c=>c&&c.full&&c.mine<20)(recipeCost(r)):filter==='cheap'?true:r.category===filter.slice(2))})
+  .filter(r=>{const m=totalMins(r);return filter==='all'||(filter==='fav'?r.fav:filter==='recent'?(r.cooked||[]).length:filter==='t30'?m&&m<=30:filter==='t60'?m&&m<=60:filter==='u10'?(c=>c&&c.full&&c.mine<10)(recipeCost(r)):filter==='u20'?(c=>c&&c.full&&c.mine<20)(recipeCost(r)):filter==='cheap'||filter==='value'?true:r.category===filter.slice(2))})
   .filter(r=>!r.example);
  const lastMade=r=>Math.max(0,...(r.cooked||[]));
  if(filter==='recent')rs.sort((a,b)=>lastMade(b)-lastMade(a)),rs.splice(10);
  /* cheapest first: by cost per serving when both have servings (a big batch isn't "dearer"), unpriced ones last */
- const flat=filter==='recent'||filter==='cheap'||filter==='u10'||filter==='u20';
+ const flat=filter==='recent'||filter==='cheap'||filter==='value'||filter==='u10'||filter==='u20';
+ /* best value: stars and cost together. Unrated counts as 3 stars; one star is worth about half again the price */
+ if(filter==='value'){const per=r=>{const c=recipeCost(r);return c?(c.per!=null?c.per:c.mine):null};const ps=rs.map(per).filter(v=>v>0),lo=ps.length?Math.min(...ps):1;
+  const score=r=>{const p=per(r);if(p==null)return -1e9;return (r.rating||3)-1.5*Math.log2(Math.max(p,.001)/lo)};rs.sort((a,b)=>score(b)-score(a))}
  if(filter==='cheap'||filter==='u10'||filter==='u20'){const key=r=>{const c=recipeCost(r);return !c?1e9:c.per!=null?c.per:c.mine};rs.sort((a,b)=>key(a)-key(b))}
  const n=recipes.length;
- $('#count').textContent=n?(/^(cheap|u10|u20)$/.test(filter)?'Cheapest first, by cost per serving. Costs are rough, from prices on the ingredient lines.':`${n} recipe${n>1?'s':''}, A\u2013Z`):'None saved yet';$('#tryEx').classList.toggle('hidden',n>0);$('#dinnerBtn').classList.toggle('hidden',recipes.filter(r=>!r.example).length<2);
+ $('#count').textContent=n?(filter==='value'?'Best value: star rating and cost per serving together. Unrated recipes count as 3 stars. Costs are rough.':/^(cheap|u10|u20)$/.test(filter)?'Cheapest first, by cost per serving. Costs are rough, from prices on the ingredient lines.':`${n} recipe${n>1?'s':''}, A\u2013Z`):'None saved yet';$('#tryEx').classList.toggle('hidden',n>0);$('#dinnerBtn').classList.toggle('hidden',recipes.filter(r=>!r.example).length<2);
  let last='';
  $('#list').innerHTML=rs.length?rs.map(r=>{
   if(flat)return card(r);
@@ -708,7 +711,7 @@ function drawList(){
 }
 function card(r){
  const last=r.cooked&&r.cooked.length?r.cooked[r.cooked.length-1]:0;
- return `<button type="button" class="rc" data-id="${esc(r.id)}">${pic(r)}<span class="rt">${r.example?'<span class="tag">Example</span>':''}<b>${r.fav?'<span class="star" aria-label="Favourite">★</span> ':''}${esc(r.title)}</b>${r.rating?`<span class="star" aria-label="${r.rating} stars">${'★'.repeat(r.rating)}</span>`:''}${last?`<span class="made">Made ${esc(ago(last))}</span>`:''}${(()=>{const c=recipeCost(r);return c?`<span class="cost">${esc(costLine(c))}</span>`:filter==='cheap'?'<span class="cost">No cost yet</span>':''})()}<span>${[r.time,r.servings&&('Serves '+r.servings),r.steps.length+(r.steps.length===1?' step':' steps')].filter(Boolean).map(esc).join(' · ')}</span></span></button>`;
+ return `<button type="button" class="rc" data-id="${esc(r.id)}">${pic(r)}<span class="rt">${r.example?'<span class="tag">Example</span>':''}<b>${r.fav?'<span class="star" aria-label="Favourite">★</span> ':''}${esc(r.title)}</b>${r.rating?`<span class="star" aria-label="${r.rating} stars">${'★'.repeat(r.rating)}</span>`:''}${last?`<span class="made">Made ${esc(ago(last))}</span>`:''}${(()=>{const c=recipeCost(r);return c?`<span class="cost">${esc(costLine(c))}</span>`:(filter==='cheap'||filter==='value')?'<span class="cost">No cost yet</span>':''})()}<span>${[r.time,r.servings&&('Serves '+r.servings),r.steps.length+(r.steps.length===1?' step':' steps')].filter(Boolean).map(esc).join(' · ')}</span></span></button>`;
 }
 /* ---------- recipe pictures: your photo, the recipe's own picture, or a food drawing ---------- */
 const okImg=u=>/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u||'')&&u.length<400000;
