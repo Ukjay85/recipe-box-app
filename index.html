@@ -1447,8 +1447,15 @@ function cookTimers(s){
   let food='';const before=p.slice(0,m.index);
   const f=before.match(/\b(?:bake|roast|fry|simmer|boil|grill|cook|steam|broil|sear|saut[eé]|braise|poach|toast|brown)\w*\s+(?:the\s+|your\s+)?([a-z][a-z ]{1,24}?)\s*(?:,|\bfor\b|\bin\b|\bat\b|\bon\b|\bover\b|\buntil\b|\babout\b|$)/i)||before.match(/^(?:and\s+)?(?:then\s+)?(?:the\s+|your\s+)([a-z][a-z ]{1,24}?)\s*(?:for\s+|about\s+)?$/i);
   if(f&&!NOTFOOD.test(f[1].trim()))food=f[1].trim().replace(/\s+(for|in|at|on)$/i,'');
+  /* "cook for 2 mins or until the butter melts" -> Butter · Melting */
+  let v2='';const u=p.slice(m.index).match(/\buntil (?:the |your |it |they )?(?:([a-z]+(?: [a-z]+)?) )?(melts?|brown(?:s|ed)?|soften(?:s|ed)?|thicken(?:s|ed)?|wilt(?:s|ed)?|crisp(?:s|y)?|caramelize[sd]?|caramelise[sd]?|boils?|bubbl(?:es|y)|golden|tender|reduce[sd]?|set|float)\b/i);
+  if(u){if(!food&&u[1]&&!/^(it|they|is|are|has|have|just|nicely|lightly)$/i.test(u[1])&&!NOTFOOD.test(u[1]))food=u[1].replace(/\s+(is|are|has|have|just)$/i,'');
+   const VM={melt:'Melting',brown:'Browning',soften:'Softening',thicken:'Thickening',wilt:'Wilting',crisp:'Crisping',caramelize:'Caramelizing',caramelise:'Caramelising',boil:'Boiling',reduce:'Reducing'};
+   const k=Object.keys(VM).find(x=>u[2].toLowerCase().startsWith(x));if(k)v2=VM[k]}
+  /* still no food: the one ingredient this step uses */
+  if(!food){const r=cur(),us=(s.uses||[]).map(i=>r&&r.ingredients[i]).filter(Boolean);if(us.length===1)food=String(us[0].item).split(/,|\(/)[0].replace(/^(large|small|medium|fresh|frozen|unsalted|salted|chopped|sliced|diced)\s+/i,'').trim().toLowerCase()}
   if(verb)lastVerb=verb;
-  if(mins_>0)out.push({m:mins_,food,verb:verb||'Cooking'});
+  if(mins_>0)out.push({m:mins_,food,verb:(v2&&(!verb||verb==='Cooking'))?v2:(verb||'Cooking')});
  }
  return out;
 }
@@ -1642,7 +1649,8 @@ function micOn(){
 }
 $('#micBtn').onclick=micOn;
 const CMDS=[[/\b(slower|slow down|too fast)\b/,'slower'],[/\b(faster|speed up|quicker|too slow)\b/,'faster'],[/\b(normal|regular|usual) (speed|pace)\b/,'normalspeed'],
- [/\b(cancel|stop|skip|end|kill|turn off|delete|remove|get rid of) (the |my |that |this )?([a-z]+ ){0,2}(timers?|alarms?)\b/,'tcancel'],
+ [/\b(stop|pause|hold) (the |my |that |this )?([a-z]+ ){0,2}(timers?|alarms?)\b/,'stop'],
+ [/\b(cancel|skip|end|kill|turn off|delete|remove|get rid of) (the |my |that |this )?([a-z]+ ){0,2}(timers?|alarms?)\b/,'tcancel'],
  [/\b(pause|wait|hold on|hang on|hold up|not yet|one sec|one second|one moment|just a sec|just a second|just a moment|wait a sec|wait a second|wait a minute|give me a (sec|second|minute|moment))\b/,'hold'],
  [/\b(reset|restart|start over)( the| my| that)?( [a-z]+){0,2} (timer|alarm)\b|\b(timer|alarm) (reset|restart|start over)\b/,'treset'],[/\b(start|begin)\b(?!.*\b\d)(?=.*\b(timers?|alarms?|both|all)\b)/,'start'],[/\b(timer|alarm)\b/,'timer'],
  [/\b(go back|back up|back|previous|last step|step back|step before|before that)\b/,'back'],
@@ -1788,8 +1796,12 @@ function run0(c){
  if(c==='stop'){
   /* stop talking, but remember where she was: "continue" or "start" picks it back up */
   const was=speaking,rest=was?saidParts.slice(saidIdx).filter(x=>!/^\s*(I've started the|Your .* timer for .* is ready)/.test(x)).join(' ').trim():'';
-  hush();const rung=timers.filter(x=>x.ring);if(rung.length){rung.forEach(x=>tTap(x.id,'x'));drawTimers()}
-  if(rest){held={tids:[],rest};$('#heard').textContent='Stopped. Say continue or start to hear the rest.'}}
+  hush();const rung=timers.filter(x=>x.ring);if(rung.length){rung.forEach(x=>tTap(x.id,'x'));drawTimers();if(rest)held={tids:[],rest};return}
+  /* "stop" also pauses running timers, like "pause"; "continue" starts them again */
+  const run_=timers.filter(t=>!t.ring&&!t.paused&&!t.ready);run_.forEach(x=>tTap(x.id,'p'));
+  if(rest||run_.length)held={tids:run_.map(x=>x.id),rest};
+  if(run_.length){say(`Okay, I\u2019ve stopped the timer${run_.length>1?'s':''}. Say continue to start ${run_.length>1?'them':'it'} again.`);$('#heard').textContent='Stopped. Say continue when you\u2019re ready.'}
+  else if(rest)$('#heard').textContent='Stopped. Say continue or start to hear the rest.'}
 }
 
 /* ---------- recipes shared from the phone's Share menu ----------
