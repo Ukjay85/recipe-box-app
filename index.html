@@ -544,7 +544,7 @@ function recipeCost(r){
  return {total,mine,priced,need,per:sv>0?mine/sv:null,unit,full:priced>=need};
 }
 const money=v=>v<1?Math.round(v*100)+'¢':'$'+v.toFixed(2);
-const costLine=c=>c?`about ${money(c.mine)}${c.per!=null?' · '+money(c.per)+' a '+c.unit:''}${c.total-c.mine>=.005?' (not counting what you always have)':''}${c.full?'':' · some items not priced'}`:'';
+const costLine=c=>c?`${c.per!=null?money(c.per)+' a '+c.unit+' · '+money(c.mine)+' total':'about '+money(c.mine)}${c.total-c.mine>=.005?' (not counting what you always have)':''}${c.full?'':' · some items not priced'}`:'';
 function drawChips(){
  const cats=CATS.filter(c=>recipes.some(r=>r.category===c));
  const mine=recipes.filter(r=>!r.example);
