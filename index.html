@@ -286,6 +286,7 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
  .rc b{font-size:21px}
  .letter{margin:8px 0 -2px;font-size:22px}
 }
+.vtip{background:#fff;color:#1d1d1b;border-radius:18px;padding:14px 18px;margin:0 0 14px}.vtip ul{margin:6px 0 8px;padding-left:20px;line-height:1.6}.vtip p{margin:4px 0}.vtip .small{font-size:.85em;opacity:.75}.vtip button{margin-top:6px}
 </style>
 </head>
 <body>
@@ -434,6 +435,13 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
    <label for="vRate">Speed</label>
    <input type="range" id="vRate" min="0.6" max="1.5" step="0.01" value="0.83">
    <button id="vTry" type="button" class="p">Try it</button>
+  </div>
+  <div class="vtip hidden" id="vtipCard" role="note">
+   <b>🎙️ You can talk to me</b>
+   <p>No need to touch the screen. Just say:</p>
+   <ul><li><b>"Start"</b> or <b>"next"</b> to move on</li><li><b>"Go back"</b> or <b>"say that again"</b></li><li><b>"Pause"</b> or <b>"stop"</b>, then <b>"continue"</b></li><li><b>"How much butter?"</b> for any amount</li><li><b>"Set a timer for 10 minutes"</b></li></ul>
+   <p class="small">All the words she knows are under <b>Voice commands</b> at the bottom.</p>
+   <button type="button" id="vtipOk" class="p">Got it</button>
   </div>
   <div class="prog"><i id="cProg"></i></div>
   <div class="cnum" id="cNum"></div>
@@ -1341,7 +1349,11 @@ function startCook(){
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}
  const pl=prepList(r);
  $('#answer').classList.add('hidden');
- say((pl.length?'Before you begin: '+pl.map(x=>x.replace(/[.!]+$/,'')).join('. ')+'. ':'')+'Ready when you are. Say start to hear step one.');
+ /* the first few times: a card and a spoken line saying you can just talk */
+ const tipN=+(localStorage.getItem('recipebox.voiceTip')||0);$('#vtipCard').classList.toggle('hidden',tipN>=3);
+ if(tipN<3)localStorage.setItem('recipebox.voiceTip',tipN+1);
+ const talkTip=tipN<2?' You can just talk to me. Say next, go back, pause, or ask how much of something.':'';
+ say((pl.length?'Before you begin: '+pl.map(x=>x.replace(/[.!]+$/,'')).join('. ')+'. ':'')+'Ready when you are.'+talkTip+' Say start to hear step one.');
  snap();
 }
 function exitCook(done){
@@ -1351,6 +1363,7 @@ function exitCook(done){
  hush();try{wake&&wake.release()}catch(e){}wake=null;step=-1;drawTimers();if(view==='rec')drawRec();snap();
 }
 $('#exitCook').onclick=()=>exitCook();
+$('#vtipOk').onclick=()=>{$('#vtipCard').classList.add('hidden');localStorage.setItem('recipebox.voiceTip','3')};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cook').classList.contains('hidden'))exitCook()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wake===null&&!$('#cook').classList.contains('hidden'))try{navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}});
 
@@ -1402,6 +1415,7 @@ function go(d){
  let extra='';
  /* reaching the end counts as having made it (once per cooking session) */
  if(step>=r.steps.length&&!r.example&&!cookedThisTime){cookedThisTime=true;const x=recipes.find(y=>y.id===r.id);if(x)put({...x,cooked:[...(x.cooked||[]),Date.now()].slice(-50)})}
+ $('#vtipCard').classList.add('hidden');
  {const stale=timers.filter(x=>x.ready&&x.si!==step);if(stale.length){for(let i=timers.length-1;i>=0;i--)if(stale.includes(timers[i]))timers.splice(i,1);drawTimers()}}
  if(d>0&&step<r.steps.length){const list=cookTimers(r.steps[step]);
   if(list.length>1){
