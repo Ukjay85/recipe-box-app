@@ -10,6 +10,8 @@
  * The app talks to it with POST requests whose body is JSON:
  *   {action:"ai",   prompt:"...", images:[{mime:"image/jpeg", data:"<base64>"}]}  ->  {text:"..."}
  *   {action:"page", url:"https://..."}  ->  {recipe:{...}|null, text:"page text", title:"..."}
+ *   {action:"social", url:"YouTube/TikTok/Instagram link"}  ->  {site, title, text (description or caption), link (a recipe page it points to)}
+ *   {action:"ai", prompt, video:"YouTube link"}  ->  Gemini watches the video
  */
 
 var MODEL = 'gemini-3.5-flash-lite';   // free tier, reads photos; change here to switch model
@@ -24,6 +26,7 @@ function doPost(e) {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (req.action === 'ai') return out_(ai_(req));
     if (req.action === 'page') return out_(page_(req.url));
+    if (req.action === 'social') return out_(social_(req.url));
     return out_({error: 'unknown'});
   } catch (err) {
     return out_({error: String(err && err.message || err).slice(0, 200)});
@@ -52,7 +55,10 @@ function ai_(req) {
   props.setProperty('used_' + day, String(used + 1));
   lock.releaseLock();
 
-  var parts = [{text: prompt}];
+  var parts = [];
+  var vid = String(req.video || '');
+  if (/^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?v=|shorts\/)|youtu\.be\/)[\w-]+/.test(vid)) parts.push({file_data: {file_uri: vid}});
+  parts.push({text: prompt});
   var imgs = Array.isArray(req.images) ? req.images.slice(0, 4) : [];
   imgs.forEach(function (im) {
     if (im && im.data && /^image\//.test(im.mime || '')) parts.push({inline_data: {mime_type: im.mime, data: im.data}});
@@ -62,7 +68,9 @@ function ai_(req) {
     method: 'post',
     contentType: 'application/json',
     headers: {'x-goog-api-key': key},
-    payload: JSON.stringify({contents: [{role: 'user', parts: parts}]}),
+    payload: JSON.stringify(vid && parts.length > 1
+      ? {contents: [{role: 'user', parts: parts}], generationConfig: {mediaResolution: 'MEDIA_RESOLUTION_LOW'}}
+      : {contents: [{role: 'user', parts: parts}]}),
     muteHttpExceptions: true
   });
   var code = res.getResponseCode();
@@ -98,6 +106,51 @@ function page_(url) {
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"')
     .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim().slice(0, 30000);
   return {recipe: recipe ? slim_(recipe) : null, text: text, title: decode_(title.trim())};
+}
+
+/* ---------- recipe videos: the words the cook wrote under the video ---------- */
+function social_(url) {
+  url = String(url || '');
+  var ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36';
+  var get = function (u, agent) {
+    var r = UrlFetchApp.fetch(u, {muteHttpExceptions: true, followRedirects: true,
+      headers: {'User-Agent': agent || ua, 'Accept-Language': 'en', 'Cookie': 'CONSENT=YES+1'}});
+    return r.getResponseCode() < 400 ? r.getContentText().slice(0, 4000000) : '';
+  };
+  var json_ = function (h, re) { var m = h.match(re); if (!m) return ''; try { return JSON.parse('"' + m[1] + '"'); } catch (e) { return ''; } };
+  var meta_ = function (h, name) { var m = h.match(new RegExp('<meta[^>]+(?:property|name)="' + name + '"[^>]+content="([^"]*)"', 'i')); return m ? decodeKeep_(m[1]) : ''; };
+  var site = /youtu\.?be/i.test(url) ? 'youtube' : /tiktok\.com/i.test(url) ? 'tiktok' : /instagram\.com/i.test(url) ? 'instagram' : /facebook\.com|fb\.watch/i.test(url) ? 'facebook' : '';
+  if (!site) return {error: 'bad_url'};
+  var title = '', text = '', h = '';
+  if (site === 'youtube') {
+    h = get(url);
+    text = json_(h, /"shortDescription":"((?:[^"\\]|\\.)*)"/);
+    title = decode_(((h.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').replace(/ - YouTube$/, ''));
+  } else if (site === 'tiktok') {
+    h = get(url);
+    text = json_(h, /"desc":"((?:[^"\\]|\\.)*)"/) || meta_(h, 'og:description');
+    if (!text) { try { var o = JSON.parse(get('https://www.tiktok.com/oembed?url=' + encodeURIComponent(url)) || '{}'); text = o.title || ''; } catch (e) {} }
+  } else {
+    // Instagram and Facebook show the caption to link previews, when they allow it at all
+    h = get(url, 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)');
+    text = meta_(h, 'og:description') || meta_(h, 'description');
+    text = text.replace(/^[\d,.]+[KkMm]? likes?, [\d,.]+[KkMm]? comments? - [^:]+:\s*/, '').replace(/^"|"$/g, '');
+    title = meta_(h, 'og:title');
+  }
+  // a link in the description to the full written recipe
+  var links = (text.match(/https?:\/\/[^\s)"']+/g) || []).filter(function (l) {
+    return !/(amzn|amazon|bit\.ly\/shop|instagram|tiktok|facebook|twitter|x\.com|youtube|youtu\.be|patreon|linktr|ltk|shopmy|spotify|apple\.co|threads)/i.test(l);
+  });
+  var link = '';
+  for (var i = 0; i < links.length && i < 3 && !link; i++) {
+    try { var pg = page_(links[i]); if (pg.recipe && pg.recipe.ingredients.length) link = links[i]; } catch (e) {}
+  }
+  return {site: site, title: title, text: String(text || '').slice(0, 8000), link: link};
+}
+
+function decodeKeep_(s) {
+  // like decode_, but keeps line breaks so ingredient lists stay readable
+  return String(s).split(/&#10;|\n/).map(decode_).join('\n');
 }
 
 function findRecipe_(o) {

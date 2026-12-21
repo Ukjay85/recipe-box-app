@@ -27,6 +27,9 @@ button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 1
 button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--tom);outline-offset:2px}
 button.p{background:var(--tom);color:var(--tomInk)}
 button.g{background:transparent;border:1.5px solid var(--line)}
+.vidbtn{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:12px;border:1.5px solid var(--basil);color:var(--basil);font-weight:600;text-decoration:none}
+#cook .vidbtn{border-color:#cfe3d6;color:#fff}
+.vidbtn.hidden{display:none}
 button:disabled{opacity:.55;cursor:default}
 textarea,input[type=text],input[type=search]{width:100%;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:12px 14px}
 textarea{min-height:150px;resize:vertical}
@@ -206,7 +209,9 @@ ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;
 .prep b{display:block;margin-bottom:4px}
 .prep ul{margin:0;padding-left:20px}
 .seg.small button{padding:6px 12px;min-height:38px;font-size:15px}
-.cbtns{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px;margin-top:auto}
+.cbtns{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px;margin-top:auto;position:sticky;bottom:0;z-index:2;background:var(--basil);padding:10px 0 max(12px,env(safe-area-inset-bottom));box-shadow:0 -10px 14px -6px var(--basil)}
+.cbtns button#cBack:not(:disabled){background:rgba(255,255,255,.24)}
+details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;display:flex;align-items:center}
 .cbtns button{min-height:60px;font-size:18px;background:rgba(255,255,255,.14);color:#fff}
 .cbtns button.p{background:var(--tom)}
 .say{color:#cfe3d6;font-size:15px}
@@ -260,7 +265,7 @@ ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;
     <textarea id="paste" placeholder="Paste the whole recipe page here. Life stories, ads and comments are fine: they get removed."></textarea>
     <div id="linkBox" class="hidden">
      <input type="url" id="link" placeholder="https://www.example.com/best-brownies" aria-label="Recipe web address" inputmode="url">
-     <p class="status">Some websites block the app from reading them. If that happens, you'll be asked to paste the recipe text instead.</p>
+     <p class="status">Recipe websites and recipe videos from YouTube, TikTok or Instagram. Some block the app from reading them. If that happens, you'll be asked to paste the recipe text or the video's caption instead.</p>
     </div>
     <div class="row">
      <button class="p" id="tidyBtn" type="submit">Tidy it up</button>
@@ -345,7 +350,7 @@ ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;
  <div class="wrap">
   <div class="ctop">
    <span class="ctitle" id="cTitle"></span>
-   <div class="row"><button id="voiceBtn" type="button">Voice</button><button id="exitCook" type="button">Exit</button></div>
+   <div class="row"><a class="vidbtn hidden" id="cVideo" target="_blank" rel="noopener">▶ Video</a><button id="voiceBtn" type="button">Voice</button><button id="exitCook" type="button">Exit</button></div>
   </div>
   <div class="vpanel hidden" id="vPanel">
    <label for="vSel">Reading voice</label>
@@ -371,7 +376,7 @@ ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;
   <div class="answer hidden" id="answer" aria-live="polite"></div>
   <div class="mic" id="mic"><span class="dot"></span><span id="micText">Microphone off</span><button id="micBtn" type="button" class="hidden">Listen</button></div>
   <div class="heard" id="heard"></div>
-  <p class="say">Say <b>start</b>, <b>done</b> or <b>continue</b>, <b>repeat</b>, <b>back</b>, or <b>ingredients</b>. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. Timers start on their own; say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Only one timer runs at a time.</p>
+  <details class="say"><summary>Voice commands</summary><p>Say <b>start</b>, <b>done</b> or <b>continue</b>, <b>repeat</b>, <b>back</b>, or <b>ingredients</b>. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. Timers start on their own; say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Only one timer runs at a time.</p></details>
   <div class="cbtns">
    <button id="cBack" type="button">Back</button>
    <button id="cRep" type="button">Repeat</button>
@@ -540,7 +545,7 @@ function drawRec(){
   <div class="meta"><span class="serv"><button type="button" id="sMinus" aria-label="Fewer servings">−</button><span>${servLabel(r)}</span><button type="button" id="sPlus" aria-label="More servings">+</button></span><label class="servset">or type <input id="sNum" type="number" inputmode="decimal" min="0.5" step="any" aria-label="${parseFloat(r.servings)?'How many servings':'How many times the amounts'}" placeholder="${parseFloat(r.servings)?esc(fmt(parseFloat(r.servings)*fac(r))):'2'}">${parseFloat(r.servings)?'':'×'}</label>${r.time?`<span>Time <b>${esc(r.time)}</b></span>`:''}<span><b>${r.ingredients.length}</b> ingredients</span><span><b>${r.steps.length}</b> steps</span></div>${fac(r)>1.01?'<p class="status hint batch">Bigger batch? Cook it in extra trays or pans for the same time. If it all goes in one bigger dish, it may need longer, so check it\u2019s done before you take it out.</p>':fac(r)<.99?'<p class="status hint batch">Smaller batch? It may be ready a little sooner, so start checking a few minutes early.</p>':''}
   <div class="row" style="margin-top:12px"><span class="status">Units</span><div class="seg small" role="group" aria-label="Units">${[['orig','As written'],['metric','Metric'],['us','US']].map(([k,n])=>`<button type="button" data-u="${k}" aria-selected="${units===k}">${n}</button>`).join('')}</div></div>
   ${(()=>{const pl=prepList(r);return pl.length?`<div class="prep"><b>Before you start</b><ul>${pl.map(p=>`<li>${esc(convText(p,units))}</li>`).join('')}</ul></div>`:''})()}
-  <div class="rbtns"><button class="p cookbtn" id="cookBtn" type="button">Cook hands-free</button><button class="g" id="toShop" type="button">Add to shopping list</button><span class="status" id="shopMsg" aria-live="polite"></span></div>
+  <div class="rbtns"><button class="p cookbtn" id="cookBtn" type="button">Cook hands-free</button>${VID.test(r.source||'')?`<a class="vidbtn" href="${esc(r.source)}" target="_blank" rel="noopener">▶ Watch video</a>`:''}<button class="g" id="toShop" type="button">Add to shopping list</button><span class="status" id="shopMsg" aria-live="polite"></span></div>
   <div class="cols">
    <div class="ing"><h3>Ingredients</h3><ul>${r.ingredients.map((i,n)=>`<li><input type="checkbox" id="ing${n}"><label for="ing${n}">${i.qty?`<span class="q">${esc(iq(r,i))}</span> `:''}${esc(i.item)}</label><button type="button" class="swap" data-swap="${n}" aria-label="Substitutes for ${esc(i.item.split(',')[0])}">Swap?</button><div class="swapans hidden" id="sw${n}" aria-live="polite"></div></li>`).join('')}</ul></div>
    <div><h3>Method</h3><ol class="steps">${r.steps.map(s=>{const u=usesText(r,s);return `<li><div>${esc(stepText(r,s))}${u?`<div class="uses">Uses: ${esc(u)}</div>`:''}</div></li>`}).join('')}</ol>
@@ -895,7 +900,28 @@ $('#addForm').addEventListener('submit',async e=>{
    ?`Find the recipe published at this exact web address by searching the web: ${txt}\nExtract that recipe. If you cannot find this exact recipe, return {"error":"Couldn't read that link. Paste the recipe text instead."}\n\n${SCHEMA}`
    :`Here is text copied from a recipe page:\n<<<\n${txt.slice(0,30000)}\n>>>\n\n${SCHEMA}`;
   let v;
-  if(isUrl){
+  if(isUrl&&VID.test(txt)){
+   /* recipe video: the words under it first, then a recipe page it links to, then (YouTube) watch it */
+   const so=await helper({action:'social',url:txt}).catch(e=>{throw ['blocked','bad_url'].includes(e&&e.code)?{}:e});
+   const cap=String(so.text||'').trim(),name=so.title?` called "${so.title}"`:'';
+   if(so.link){const pg=await helper({action:'page',url:so.link}).catch(()=>({}));if(pg.recipe&&pg.recipe.ingredients.length&&pg.recipe.steps.length)v=fromSchema(pg.recipe)}
+   if(!v&&cap.length>60&&/\d/.test(cap)){st.textContent='Reading the video’s description…';v=await sample.json(`Here are the words under a recipe video${name} (${txt}):
+<<<
+${cap}
+>>>
+
+If they don't give both the ingredients and the steps, return {"error":"incomplete"}.
+
+${SCHEMA}`).catch(()=>null);if(v&&v.error)v=null}
+   if(!v&&/youtu/i.test(txt)){st.textContent='Watching the video for the recipe. This can take a minute…';v=await sample.json(`Watch this recipe video${name} and write down the recipe it shows: every ingredient with its amount, as said aloud or shown on screen, and every step in order. If an amount is never given, leave qty empty. ${cap?`The video's description says:
+<<<
+${cap.slice(0,3000)}
+>>>
+`:''}If the video isn't a recipe, return {"error":"no recipe"}.
+
+${SCHEMA}`,{video:txt})}
+   if(!v||v.error)throw{};
+  }else if(isUrl){
    const pg=await helper({action:'page',url:txt}).catch(e=>{throw ['blocked','bad_url'].includes(e&&e.code)?{}:e});
    if(pg.recipe&&pg.recipe.ingredients.length&&pg.recipe.steps.length)v=fromSchema(pg.recipe);
    else if(pg.text&&pg.text.length>200)v=await sample.json(`Here is the text of the recipe page ${txt}:\n<<<\n${pg.text}\n>>>\n\n${SCHEMA}`);
@@ -906,20 +932,25 @@ $('#addForm').addEventListener('submit',async e=>{
   const r={id:'r'+Date.now().toString(36),title:String(v.title||'Untitled recipe'),servings:String(v.servings||''),time:String(v.time||''),
    prep:Array.isArray(v.prep)?v.prep.map(String).filter(Boolean).slice(0,6):[],category:CATS.includes(v.category)?v.category:'',
    ingredients:ings,steps:v.steps.map(s=>({text:String(s.text||s),minutes:Number(s.minutes)>0&&Number(s.minutes)<1440?Number(s.minutes):0,timerName:String(s.timerName||'').slice(0,40),uses:Array.isArray(s.uses)?s.uses.filter(n=>Number.isInteger(n)&&n>=0&&n<ings.length):guess(String(s.text||s),ings)})).filter(s=>s.text),
-   tips:Array.isArray(v.tips)?v.tips.map(String).slice(0,3):[],source:isUrl&&/^https:\/\//i.test(txt)?txt:'',added:Date.now()};
+   tips:Array.isArray(v.tips)?v.tips.map(String).slice(0,3):[],source:isUrl&&/^https:\/\//i.test(txt)?txt:(!isUrl&&!isPhoto?(vidSrc||(txt.match(/https:\/\/\S+/)||[''])[0].replace(/[)\].,]+$/,'')).match(VID)?.input||'':''),added:Date.now()};
+  vidSrc='';
   await put(r);
   $('#paste').value='';$('#link').value='';draft='';st.textContent='';
   if(isPhoto){photos=[];$('#photo').value='';$('#photoNote').textContent='Snap a recipe card, a cookbook page or a handwritten recipe.'}
   justSaved=true;open(r.id);
  }catch(err){
   const busy=err&&['rate_limited','not_granted','no_helper','offline','daily_limit'].includes(err.code);
+  if(isUrl&&!busy&&VID.test(txt)){setMode('text');vidSrc=txt;st.className='status err';st.textContent=`Couldn\u2019t get the recipe from that ${vidSite(txt)} video. Open the video, copy the words under it (press and hold the caption or description, then Copy) and paste them here. The video link is kept, so you can watch it from the recipe.`;$('#paste').focus();return}
   if(isUrl&&!busy){setMode('text');st.className='status err';st.textContent='This website is blocking the app from reading it. Please copy the recipe text and paste it instead.';$('#paste').focus();return}
   st.className='status err';
   st.textContent=err&&err.code==='daily_limit'?'Recipe box has reached today\u2019s free tidying limit. Try again tomorrow, or type the recipe in yourself with Edit.':err&&err.code==='rate_limited'?'The recipe helper is busy. Wait a minute and try again.':err&&err.code==='not_granted'?'Tidying was turned off for this page.':(err&&err.message)||'Something went wrong. Try again.';
  }finally{btn.disabled=false}
 });
 $('#paste').addEventListener('input',e=>{draft=e.target.value;snap()});
-let mode='text';
+let mode='text',vidSrc='';
+/* recipe videos: YouTube, TikTok, Instagram, Facebook */
+const VID=/^https?:\/\/([a-z0-9-]+\.)*(youtube\.com|youtu\.be|tiktok\.com|instagram\.com|facebook\.com|fb\.watch)\//i;
+const vidSite=u=>/youtu/i.test(u)?'YouTube':/tiktok/i.test(u)?'TikTok':/instagram/i.test(u)?'Instagram':'Facebook';
 function setMode(m){mode=m;$('#mText').setAttribute('aria-selected',m==='text');$('#mLink').setAttribute('aria-selected',m==='link');$('#mPhoto').setAttribute('aria-selected',m==='photo');$('#paste').classList.toggle('hidden',m!=='text');$('#linkBox').classList.toggle('hidden',m!=='link');$('#photoBox').classList.toggle('hidden',m!=='photo');$('#addStatus').textContent='';snap()}
 $('#mText').onclick=()=>setMode('text');
 $('#mLink').onclick=()=>setMode('link');
@@ -945,6 +976,7 @@ function startCook(){
  const r=cur();if(!r)return;
  cookedThisTime=false;
  step=-1;$('#cook').classList.remove('hidden');$('#cTitle').textContent=r.title;
+ {const v=$('#cVideo'),ok=VID.test(r.source||'');v.classList.toggle('hidden',!ok);if(ok)v.href=r.source}
  drawStep();
  micOn();                                     /* straight from the click */
  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}
@@ -1096,7 +1128,8 @@ function hush(){if(speaking)saidEnd=Date.now();try{synth&&synth.cancel()}catch(e
 /* what she last said, so the mic doesn't take her own words as commands */
 let saidText='',saidEnd=0,held=null,saidParts=[],saidIdx=0;
 const wordsOf=t=>String(t).toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(Boolean);
-function echo(t){if(!speaking&&Date.now()-saidEnd>4000)return false;const said=new Set(wordsOf(saidText)),w=wordsOf(t);return w.length>0&&w.filter(x=>said.has(x)).length/w.length>=.6}
+/* after she stops, a single word is the cook talking; a run of her own words is the mic catching up */
+function echo(t,strict){if(!speaking&&Date.now()-saidEnd>4000)return false;const said=new Set(wordsOf(saidText)),w=wordsOf(t);if(!strict&&w.length<2)return false;return w.length>0&&w.filter(x=>said.has(x)).length/w.length>=.6}
 function say(text){
  hush();saidText=String(text);saidParts=[saidText];saidIdx=0;
  const id=voiceId();
@@ -1193,7 +1226,7 @@ function hear(text,final){
  const tail=t.split(/\s+/).slice(-4).join(' ');
  /* while she talks, only "pause" / "stop" get through, and only if she isn't saying that word herself */
  if(speaking||Date.now()<quietUntil){
-  if(!fired&&speaking){const h=CMDS.find(([re])=>re.test(tail));if(h&&(h[1]==='hold'||h[1]==='stop')&&!echo(tail.match(h[0])[0])){fired=true;run(h[1])}}
+  if(!fired&&speaking){const h=CMDS.find(([re])=>re.test(tail));if(h&&(h[1]==='hold'||h[1]==='stop')&&!echo(tail.match(h[0])[0],true)){fired=true;run(h[1])}}
   if(final)fired=false;return}
  if(echo(final?t:tail)){if(final)fired=false;return}
  /* serving changes, new timers and questions wait for the whole phrase */
@@ -1274,7 +1307,7 @@ async function helper(body){
 const blob64=b=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(b)});
 sample=async function(prompt,opts={}){
  const images=opts.images?await Promise.all(opts.images.map(async b=>({mime:b.type||'image/jpeg',data:await blob64(b)}))):undefined;
- const j=await helper({action:'ai',prompt,images});
+ const j=await helper({action:'ai',prompt,images,...(opts.video?{video:opts.video}:{})});
  return {text:String(j.text||'')};
 };
 sample.json=async function(prompt,opts){
