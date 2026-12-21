@@ -583,7 +583,67 @@ if(/github\.io$/.test(location.hostname))fetch('prices.json',{cache:'no-cache'})
 const region=()=>{try{return +(localStorage.getItem('recipebox.region')||0)}catch(e){return 0}};
 const blsPrice=c=>{const r=BLS[c];return r?(r[region()]||r[0]):0};
 /* [ingredient words, BLS item, sold per: lb | doz | gal | pint12 (12 oz) | oz8, grams per cup, pounds for one] */
+/* typical US store prices for things the government list doesn't track (heavy cream, cheeses, vegetables and more). Same in every area. */
+Object.assign(BLS,{"T_garlic":[6],"T_ginger":[4],"T_cream":[20],"T_halfhalf":[14],"T_buttermilk":[8],"T_icecream":[16],"T_broth":[12],"T_sourcream":[3.5],"T_creamcheese":[5],"T_mozzarella":[5],"T_parmesan":[14],"T_feta":[8],"T_ricotta":[5],"T_cottage":[3.5],"T_evap":[2.7],"T_coconutmilk":[3],"T_brownsugar":[2],"T_powdered":[2.2],"T_honey":[8],"T_maple":[13],"T_chocchips":[6],"T_oats":[3],"T_pb":[4],"T_mayo":[5],"T_breadcrumbs":[4],"T_tortilla":[2.5],"T_pasta_sauce":[2.3],"T_tomsauce":[1.8],"T_cantom":[1.65],"T_beans":[1.4],"T_salsa":[4],"T_groundturkey":[5.5],"T_pork":[4],"T_sausage":[5],"T_salmon":[12],"T_shrimp":[10],"T_whitefish":[8],"T_tuna":[4],"T_onion":[1.5],"T_carrot":[1.2],"T_celery":[1.5],"T_bellpepper":[2],"T_broccoli":[2.5],"T_mushroom":[5],"T_spinach":[6],"T_apple":[2],"T_avocado":[4],"T_lime":[3],"T_cucumber":[1.5],"T_zucchini":[2],"T_corn":[2],"T_peas":[2],"T_cabbage":[1],"T_sweetpot":[1.5],"T_blueberry":[5],"T_cornmeal":[2],"T_cocoa":[10],"T_nuts":[9]});
 const BLSMAP=[
+ [/\bgarlic\b(?! (powder|salt|bread))/,'T_garlic','lb',136,0.011],
+ [/\b(fresh |root )?ginger\b(?! (powder|ale|snaps))/,'T_ginger','lb',96,0.1],
+ [/\b(heavy|whipping|double|thickened|light) cream\b|\bheavy whipping cream\b/,'T_cream','gal',0,0],
+ [/\bhalf[- ](and|&)[- ]half\b/,'T_halfhalf','gal',0,0],
+ [/\bbuttermilk\b/,'T_buttermilk','gal',0,0],
+ [/\bice cream\b/,'T_icecream','gal',0,0],
+ [/\b(chicken|beef|vegetable|veggie|bone)? ?(broth|stock)\b(?! cubes?| powder)/,'T_broth','gal',0,0],
+ [/\bsour cream\b/,'T_sourcream','lb',230,1],
+ [/\bcream cheese\b/,'T_creamcheese','lb',232,0.5],
+ [/\bmozzarella\b/,'T_mozzarella','lb',113,1],
+ [/\b(parmesan|parmigiano|pecorino)\b/,'T_parmesan','lb',100,0.5],
+ [/\bfeta\b/,'T_feta','lb',150,0.5],
+ [/\bricotta\b/,'T_ricotta','lb',250,0.94],
+ [/\bcottage cheese\b/,'T_cottage','lb',225,1],
+ [/\b(evaporated|sweetened condensed|condensed) milk\b/,'T_evap','lb',250,0.75],
+ [/\bcoconut (milk|cream)\b/,'T_coconutmilk','lb',240,0.85],
+ [/\bbrown sugar\b/,'T_brownsugar','lb',220,0],
+ [/\b(powdered|icing|confectioners'?) sugar\b/,'T_powdered','lb',120,0],
+ [/\bhoney\b/,'T_honey','lb',340,0],
+ [/\bmaple syrup\b/,'T_maple','lb',315,0],
+ [/\bchocolate chips?\b|\bchoc(olate)? chunks\b/,'T_chocchips','lb',170,0.75],
+ [/\b(rolled |old[- ]fashioned |quick )?oats\b/,'T_oats','lb',90,0],
+ [/\bpeanut butter\b/,'T_pb','lb',258,1],
+ [/\bmayo(nnaise)?\b/,'T_mayo','lb',220,1],
+ [/\b(bread ?crumbs|panko)\b/,'T_breadcrumbs','lb',110,0],
+ [/\btortillas?\b/,'T_tortilla','lb',0,0.07],
+ [/\b(marinara|pasta sauce|spaghetti sauce)\b/,'T_pasta_sauce','lb',250,1.5],
+ [/\btomato (sauce|paste|puree|purée)\b/,'T_tomsauce','lb',250,0.5],
+ [/\b(canned|tinned|crushed|diced|whole peeled|chopped) tomato(es)?\b|\btomato(es)?\b.*\b(can|cans|tin|tins)\b/,'T_cantom','lb',240,0.9],
+ [/\b(black|kidney|pinto|cannellini|navy|white|great northern|garbanzo|refried) beans\b|\bchick ?peas\b|\blentils\b/,'T_beans','lb',180,0.94],
+ [/\bsalsa\b/,'T_salsa','lb',250,1],
+ [/\bground turkey\b|\bturkey mince\b/,'T_groundturkey','lb',225,1],
+ [/\b(ground pork|pork mince|pork (shoulder|loin|tenderloin|butt|roast|belly)|pulled pork)\b/,'T_pork','lb',225,1],
+ [/\bsausages?\b/,'T_sausage','lb',0,0.25],
+ [/\bsalmon\b/,'T_salmon','lb',0,0.4],
+ [/\b(shrimp|prawns?)\b/,'T_shrimp','lb',150,0.03],
+ [/\b(cod|tilapia|haddock|halibut|white fish|pollock)\b/,'T_whitefish','lb',0,0.4],
+ [/\b(canned |tinned )?tuna\b/,'T_tuna','lb',0,0.31],
+ [/(?<!(green|spring) )\b(yellow |white |red |sweet )?onions?\b(?! powder)/,'T_onion','lb',160,0.5],
+ [/\bcarrots?\b/,'T_carrot','lb',128,0.15],
+ [/\bcelery\b/,'T_celery','lb',100,0.1],
+ [/\b(bell|red|green|yellow|orange) peppers?\b/,'T_bellpepper','lb',150,0.4],
+ [/\bbroccoli\b/,'T_broccoli','lb',90,1],
+ [/\bmushrooms?\b/,'T_mushroom','lb',70,0.05],
+ [/\bspinach\b/,'T_spinach','lb',30,0.6],
+ [/\bapples?\b(?! (juice|cider|sauce))/,'T_apple','lb',125,0.4],
+ [/\bavocados?\b/,'T_avocado','lb',230,0.33],
+ [/\blimes?\b(?! (zest|juice))/,'T_lime','lb',0,0.15],
+ [/\bcucumbers?\b/,'T_cucumber','lb',120,0.66],
+ [/\b(zucchini|courgettes?)\b/,'T_zucchini','lb',125,0.45],
+ [/\b(frozen |sweet )?corn( kernels)?\b(?!starch| ?flour| ?meal| tortillas?| syrup)/,'T_corn','lb',150,0.5],
+ [/\b(frozen |green )?peas\b/,'T_peas','lb',145,0],
+ [/\bcabbage\b/,'T_cabbage','lb',90,2],
+ [/\bsweet potato(es)?\b/,'T_sweetpot','lb',130,0.6],
+ [/\bblueberr(y|ies)\b/,'T_blueberry','lb',150,0],
+ [/\bcornmeal\b/,'T_cornmeal','lb',140,0],
+ [/\bcocoa( powder)?\b/,'T_cocoa','lb',85,0],
+ [/\b(walnuts|pecans|almonds|cashews)\b/,'T_nuts','lb',120,0],
  [/\b(all[- ]purpose |plain |white |bread |self[- ]rising )?flour\b(?!.*\b(almond|coconut|rice|corn|tortilla)\b)/,'701111','lb',125],
  [/\b(long[- ]grain |white |jasmine |basmati )?rice\b(?! (vinegar|wine|noodle|paper|cake))/,'701312','lb',185],
  [/\b(spaghetti|macaroni|penne|pasta|linguine|fettuccine|rigatoni|fusilli|elbow noodles|egg noodles)\b/,'701322','lb',100,0],
@@ -616,7 +676,7 @@ const BLSMAP=[
  [/\bcoffee\b(?! (cream|liqueur))/,'717311','lb',85],
  [/\byogh?urt\b/,'FJ4101','oz8',245,.375]];
 /* tiny amounts that barely change the cost: not counted against "some items not priced" */
-const BITS=/\b(salt|pepper|peppercorns|spices?|paprika|cumin|cinnamon|nutmeg|oregano|thyme|basil|parsley|rosemary|chilli|chili flakes|cayenne|curry powder|turmeric|ginger|vanilla|extract|baking (soda|powder)|bicarbonate|yeast|bay lea(f|ves)|cloves?|garlic powder|onion powder|seasoning|sprinkles|food colou?ring|water|ice|cooking spray|oil)\b/i;
+const BITS=/\b(salt|pepper|peppercorns|spices?|paprika|cumin|cinnamon|nutmeg|oregano|thyme|basil|parsley|rosemary|chilli|chili flakes|cayenne|curry powder|turmeric|ginger|vanilla|extract(?! of)|baking (soda|powder)|bicarbonate|yeast|bay lea(f|ves)|cloves?|garlic powder|onion powder|seasoning|sprinkles|food colou?ring|water|ice(?! cream)|cooking spray|oil)\b/i;
 const UNITLB={lb:1,lbs:1,pound:1,pounds:1,oz:1/16,ounce:1/16,ounces:1/16,g:1/453.6,gram:1/453.6,grams:1/453.6,kg:2.2046,kilogram:2.2046,kilograms:2.2046};
 const UNITCUP={cup:1,cups:1,c:1,tbsp:1/16,tablespoon:1/16,tablespoons:1/16,tsp:1/48,teaspoon:1/48,teaspoons:1/48,ml:1/236.6,l:4.227,litre:4.227,liter:4.227,litres:4.227,liters:4.227,pint:2,pints:2,quart:4,quarts:4,gallon:16,gallons:16};
 /* a guess at the cost of one ingredient line from the average prices; null if we can't tell */
@@ -633,7 +693,7 @@ function estPrice(i){
  if(UNITLB[u])lb=n*UNITLB[u];
  else if(UNITCUP[u]&&gpc)lb=n*UNITCUP[u]*gpc/453.6;
  else if(/^sticks?$/.test(u)&&code==='FS1101')lb=n/4;
- else if((!u||/^(large|medium|small|whole|slices?|pieces?|heads?|fillets?|breasts?|thighs?|legs?|chops?|strips?|rashers?|loaf|loaves)$/.test(u))&&each!=null&&each>0)lb=n*(u==='loaf'||u==='loaves'?1:each);
+ else if((!u||/^(large|medium|small|whole|slices?|pieces?|heads?|fillets?|breasts?|thighs?|legs?|chops?|strips?|rashers?|loaf|loaves|cans?|tins?|jars?|packages?|pkgs?|packets?|blocks?|tubs?|bags?|stalks?|ribs?|links?|cloves?|knobs?)$/.test(u))&&each!=null&&each>0)lb=n*(u==='loaf'||u==='loaves'?1:each);
  if(lb==null)return null;
  const perLb=per==='pint12'?price/.75:per==='oz8'?price*2:price;
  return perLb*lb;
@@ -1007,7 +1067,7 @@ function drawRec(){
   <div class="rhead">${okImg(r.img)?pic(r):''}<h2 class="rtitle">${esc(r.title)}</h2></div>
   <div class="meta"><span class="serv"><button type="button" id="sMinus" aria-label="Fewer servings">−</button><span>${servLabel(r)}</span><button type="button" id="sPlus" aria-label="More servings">+</button></span><label class="servset">or type <input id="sNum" type="number" inputmode="decimal" min="0.5" step="any" aria-label="${parseFloat(r.servings)?'How many servings':'How many times the amounts'}" placeholder="${parseFloat(r.servings)?esc(fmt(parseFloat(r.servings)*fac(r))):'2'}">${parseFloat(r.servings)?'':'×'}</label>${r.time?`<span>Time <b>${esc(r.time)}</b></span>`:''}<span><b>${r.ingredients.length}</b> ingredient${r.ingredients.length===1?'':'s'}</span><span><b>${r.steps.length}</b> step${r.steps.length===1?'':'s'}</span>${(()=>{const c=recipeCost(r);if(!c){const g=costGap(r);return g.priced?`<span class="rcost status">No cost shown: only ${g.priced} of ${g.need} main ingredients ${g.priced===1?"has":"have"} a price, so it would look too cheap.</span>`:''}const f=fac(r);
    /* the total follows the servings you pick; per serving stays the same */
-   return `<span class="rcost">Rough cost <b>${money(c.mine*f)}</b>${c.per!=null?` · <b>${money(c.per)}</b> a ${esc(c.unit)}`:''}${c.total-c.mine>=.005?' (not counting what you always have)':''}${c.full?'':' · some items not priced'}${c.est?` · <span class="status">estimated from ${esc(REGIONS[region()])} prices (${BLS_DATE})</span>`:''}</span>`})()}</div>${fac(r)>1.01?'<p class="status hint batch">Bigger batch? Cook it in extra trays or pans for the same time. If it all goes in one bigger dish, it may need longer, so check it\u2019s done before you take it out.</p>':fac(r)<.99?'<p class="status hint batch">Smaller batch? It may be ready a little sooner, so start checking a few minutes early.</p>':''}
+   return `<span class="rcost">Rough cost <b>${money(c.mine*f)}</b>${c.per!=null?` · <b>${money(c.per)}</b> a ${esc(c.unit)}`:''}${c.total-c.mine>=.005?' (not counting what you always have)':''}${c.full?'':' · some items not priced'}${c.est?` · <span class="status">estimated from ${esc(REGIONS[region()])} prices (${BLS_DATE}) and typical store prices</span>`:''}</span>`})()}</div>${fac(r)>1.01?'<p class="status hint batch">Bigger batch? Cook it in extra trays or pans for the same time. If it all goes in one bigger dish, it may need longer, so check it\u2019s done before you take it out.</p>':fac(r)<.99?'<p class="status hint batch">Smaller batch? It may be ready a little sooner, so start checking a few minutes early.</p>':''}
   <div class="row" style="margin-top:12px"><span class="status">Units</span><div class="seg small" role="group" aria-label="Units">${[['orig','As written'],['metric','Metric'],['us','US']].map(([k,n])=>`<button type="button" data-u="${k}" aria-selected="${units===k}">${n}</button>`).join('')}</div></div>
   ${(()=>{const pl=prepList(r),tl=toolsOf(r);return pl.length||tl.length?`<div class="prep">${pl.length?`<b>Before you start</b><ul>${pl.map(p=>`<li>${esc(convText(p,units))}</li>`).join('')}</ul>`:''}${tl.length?`<b>Pans and tools</b><ul class="tools">${tl.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>`:''})()}
   ${(()=>{const h=dietHits(r),has=h.filter(x=>x.items.length),may=h.filter(x=>!x.items.length);const nm=l=>esc(l.map(i=>i.item.split(',')[0]).join(', '));
