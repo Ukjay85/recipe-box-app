@@ -351,7 +351,7 @@ ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;
   <div class="answer hidden" id="answer" aria-live="polite"></div>
   <div class="mic" id="mic"><span class="dot"></span><span id="micText">Microphone off</span><button id="micBtn" type="button" class="hidden">Listen</button></div>
   <div class="heard" id="heard"></div>
-  <p class="say">Say <b>start</b>, <b>done</b> or <b>continue</b>, <b>repeat</b>, <b>back</b>, or <b>ingredients</b>. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. Timers start on their own; say <b>"set a timer for 10 minutes"</b> for another, <b>timer</b> for time left, <b>pause timer</b> or <b>cancel timer</b>.</p>
+  <p class="say">Say <b>start</b>, <b>done</b> or <b>continue</b>, <b>repeat</b>, <b>back</b>, or <b>ingredients</b>. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. Timers start on their own; say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause timer</b>, <b>reset timer</b> or <b>cancel timer</b>. Only one timer runs at a time.</p>
   <div class="cbtns">
    <button id="cBack" type="button">Back</button>
    <button id="cRep" type="button">Repeat</button>
@@ -924,6 +924,7 @@ const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=M
 function addTimer(si,m,name){
  const r=cur();if(!m||(si>=0&&timers.some(t=>t.rid===(r&&r.id)&&t.si===si&&!t.ring)))return false;
  name=name||(si>=0?timerName(r.steps[si],si):'Timer');
+ timers.splice(0,timers.length);
  timers.push({id:Date.now()+Math.random(),rid:r&&r.id,si,m,name,label:name+' · '+mins(m),end:Date.now()+m*60000,left:m*60000,paused:false,ring:false,rang:0});
  drawTimers();return true;
 }
@@ -933,14 +934,15 @@ function chime(){
 }
 function tTap(id,act){
  const i=timers.findIndex(t=>t.id==id);if(i<0)return;const t=timers[i];
- if(act==='x'||t.ring)timers.splice(i,1);
+ if(act==='r'){t.ring=false;t.paused=false;t.left=t.m*60000;t.end=Date.now()+t.left}
+ else if(act==='x'||t.ring)timers.splice(i,1);
  else if(t.paused){t.paused=false;t.end=Date.now()+t.left}
  else{t.paused=true;t.left=t.end-Date.now()}
  drawTimers();
 }
 function drawTimers(){
  const cooking=!$('#cook').classList.contains('hidden');
- const html=timers.map(t=>{const left=t.paused?t.left:t.end-Date.now();return `<div class="tm${t.paused?' paused':''}${t.ring?' ring':''}"><div><span class="clock">${t.ring?'Done!':clock(left)}</span><small>${esc(t.label)}${t.paused?' · paused':''}</small></div>${t.ring?`<button type="button" data-t="${t.id}" data-a="x">Stop alarm</button>`:`<button type="button" data-t="${t.id}" data-a="p">${t.paused?'Start':'Pause'}</button><button type="button" data-t="${t.id}" data-a="x" aria-label="Cancel timer">Cancel</button>`}</div>`}).join('');
+ const html=timers.map(t=>{const left=t.paused?t.left:t.end-Date.now();return `<div class="tm${t.paused?' paused':''}${t.ring?' ring':''}"><div><span class="clock">${t.ring?'Done!':clock(left)}</span><small>${esc(t.label)}${t.paused?' · paused':''}</small></div>${t.ring?`<button type="button" data-t="${t.id}" data-a="x">Stop alarm</button>`:`<button type="button" data-t="${t.id}" data-a="p">${t.paused?'Start':'Pause'}</button><button type="button" data-t="${t.id}" data-a="r" aria-label="Reset timer">Reset</button><button type="button" data-t="${t.id}" data-a="x" aria-label="Cancel timer">Cancel</button>`}</div>`}).join('');
  $('#cTimers').innerHTML=cooking?html:'';$('#mini').innerHTML=cooking?'':html;
 }
 for(const box of ['#cTimers','#mini'])$(box).addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)tTap(b.dataset.t,b.dataset.a)});
@@ -957,6 +959,7 @@ setInterval(()=>{
 function timerCmd(c){
  const live=timers.filter(t=>!t.ring);
  if(c==='tcancel'){const ring=timers.findIndex(t=>t.ring);if(ring>=0){timers.splice(ring,1);drawTimers();say('Alarm off.');return}if(live.length){timers.splice(timers.indexOf(live[live.length-1]),1);drawTimers();say('Timer cancelled.')}else say('There is no timer running.');return}
+ if(c==='treset'){const t=timers[timers.length-1];if(t){tTap(t.id,'r');say(`Timer reset to ${mins(t.m)}.`)}else say('There is no timer to reset.');return}
  if(c==='tpause'){const t=live.find(t=>!t.paused);if(t){tTap(t.id,'p');say('Timer paused.')}return}
  const ring=timers.findIndex(t=>t.ring);if(ring>=0){timers.splice(ring,1);drawTimers();say('Alarm off.');return}
  const p=live.find(t=>t.paused);if(p){tTap(p.id,'p');say(`Timer started. ${clock(p.left)} to go.`);return}
@@ -1043,7 +1046,7 @@ function micOn(){
  });
 }
 $('#micBtn').onclick=micOn;
-const CMDS=[[/\b(cancel|stop|skip|end) (the )?(timer|alarm)\b/,'tcancel'],[/\bpause (the )?timer\b/,'tpause'],[/\b(timer|alarm)\b/,'timer'],[/\b(start|begin|go)\b/,'start'],[/\b(done|continue|next|finished|ok next)\b/,'next'],[/\b(repeat|again|say that again)\b/,'repeat'],[/\b(back|previous|go back)\b/,'back'],[/\b(ingredients)\b/,'ing'],[/\b(stop|quiet|pause)\b/,'stop']];
+const CMDS=[[/\b(cancel|stop|skip|end) (the )?(timer|alarm)\b/,'tcancel'],[/\bpause (the )?timer\b/,'tpause'],[/\b(reset|restart|start over)( the)? (timer|alarm)\b|\b(timer|alarm) (reset|restart|start over)\b/,'treset'],[/\b(timer|alarm)\b/,'timer'],[/\b(start|begin|go)\b/,'start'],[/\b(done|continue|next|finished|ok next)\b/,'next'],[/\b(repeat|again|say that again)\b/,'repeat'],[/\b(back|previous|go back)\b/,'back'],[/\b(ingredients)\b/,'ing'],[/\b(stop|quiet|pause)\b/,'stop']];
 let lastHeard='',asking=null;
 const QWORD=/^(how|what|what's|whats|when|where|which|why|who|can|could|should|shall|do|does|did|is|are|will|would|may|hey claude|question)\b/;
 /* questions while cooking: answered from this recipe, short enough to hear */
