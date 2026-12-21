@@ -12,6 +12,7 @@
  *   {action:"page", url:"https://..."}  ->  {recipe:{...}|null, text:"page text", title:"..."}
  *   {action:"social", url:"YouTube/TikTok/Instagram link"}  ->  {site, title, text (description or caption), link (a recipe page it points to)}
  *   {action:"ai", prompt, video:"YouTube link"}  ->  Gemini watches the video
+ *   {action:"ai", prompt, web:true}  ->  Gemini may open the link and search the web (for sites that block this script)
  *   {action:"img", url:"picture address"}  ->  {mime, data:"<base64>"} (the recipe's picture for its card)
  */
 
@@ -66,20 +67,21 @@ function ai_(req) {
     if (im && im.data && /^image\//.test(im.mime || '')) parts.push({inline_data: {mime_type: im.mime, data: im.data}});
   });
 
+  var body = {contents: [{role: 'user', parts: parts}]};
+  if (vid && parts.length > 1) body.generationConfig = {mediaResolution: 'MEDIA_RESOLUTION_LOW'};
+  if (req.web === true) body.tools = [{url_context: {}}, {google_search: {}}];
   var res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent', {
     method: 'post',
     contentType: 'application/json',
     headers: {'x-goog-api-key': key},
-    payload: JSON.stringify(vid && parts.length > 1
-      ? {contents: [{role: 'user', parts: parts}], generationConfig: {mediaResolution: 'MEDIA_RESOLUTION_LOW'}}
-      : {contents: [{role: 'user', parts: parts}]}),
+    payload: JSON.stringify(body),
     muteHttpExceptions: true
   });
   var code = res.getResponseCode();
   if (code === 429) return {error: 'busy'};
   if (code >= 400) return {error: 'gemini_' + code, detail: res.getContentText().slice(0, 300)};
-  var body = JSON.parse(res.getContentText());
-  var c = body.candidates && body.candidates[0];
+  var reply = JSON.parse(res.getContentText());
+  var c = reply.candidates && body.candidates[0];
   var text = c && c.content && c.content.parts ? c.content.parts.map(function (p) { return p.text || ''; }).join('') : '';
   return {text: text};
 }

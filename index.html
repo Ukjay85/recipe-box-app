@@ -15,7 +15,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#0f1411);--ink:light-dark(#18201b,#eef2ee);--soft:light-dark(#5b665f,#a9b5ad);
 --card:light-dark(#f4f7f4,#18201b);--line:light-dark(#dfe6e0,#2a352e);
---basil:light-dark(#1d4a36,#163828);--leaf:light-dark(#e3efe7,#1f3328);
+--basil:light-dark(#1d4a36,#163828);--basilInk:light-dark(#1d4a36,#9fd9b4);--leaf:light-dark(#e3efe7,#1f3328);
 --tom:#e2432a;--tomInk:#ffffff}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -27,7 +27,7 @@ button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:10px 1
 button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--tom);outline-offset:2px}
 button.p{background:var(--tom);color:var(--tomInk)}
 button.g{background:transparent;border:1.5px solid var(--line)}
-.vidbtn{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:12px;border:1.5px solid var(--basil);color:var(--basil);font-weight:600;text-decoration:none}
+.vidbtn{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:12px;border:1.5px solid var(--basilInk);color:var(--basilInk);font-weight:600;text-decoration:none}
 #cook .vidbtn{border-color:#cfe3d6;color:#fff}
 .vidbtn.hidden{display:none}
 button:disabled{opacity:.55;cursor:default}
@@ -67,12 +67,14 @@ input[type=url]{width:100%;border:1.5px solid var(--line);border-radius:12px;bac
 .tm.ring{background:var(--tom);color:#fff}.tm.ring small{color:#ffe1da}
 .tm.ring button{background:#fff}
 .mini{position:fixed;right:16px;bottom:16px;z-index:5;display:flex;flex-direction:column;gap:8px}
+body.timing{padding-bottom:calc(var(--miniH,0px) + 24px)}
+.mini .tm{box-shadow:0 4px 18px rgba(0,0,0,.35)}
 .mini:empty{display:none}
 .status{color:var(--soft);font-size:15px}
 .status.err{color:var(--tom);font-weight:600}
 .libhead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin:28px 0 12px}
 .libhead h2{font-size:30px}
-.letter{grid-column:1/-1;font-size:24px;color:var(--basil);margin:10px 0 -4px;border-bottom:1.5px solid var(--line);padding-bottom:4px}
+.letter{grid-column:1/-1;font-size:24px;color:var(--basilInk);margin:10px 0 -4px;border-bottom:1.5px solid var(--line);padding-bottom:4px}
 .tabs{background:var(--basil);padding:0 max(5vw,16px)}
 .tabs .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 .tabs button{background:transparent;color:#cfe3d6;border-radius:12px 12px 0 0;padding:10px 18px;flex:none}
@@ -86,9 +88,9 @@ input[type=url]{width:100%;border:1.5px solid var(--line);border-radius:12px;bac
 .badge:empty{display:none}
 .ing li{flex-wrap:wrap}
 .ing label{flex:1}
-.swap{min-height:36px;padding:4px 10px;font-size:14px;background:transparent;border:1.5px solid var(--line);color:var(--soft)}
+.swap{min-height:36px;padding:4px 10px;font-size:14px;background:transparent;border:1.5px solid var(--soft);color:var(--ink)}
 .swapans{flex-basis:100%;background:var(--bg);border-radius:12px;padding:10px 12px;font-size:15px;white-space:pre-line}
-.glink{display:inline-block;margin-top:6px;font-weight:600;color:var(--basil)}
+.glink{display:inline-block;margin-top:6px;font-weight:600;color:var(--basilInk)}
 .answer .glink{color:#c23620}
 .hint{margin:6px 0 0}
 button.small{min-height:34px;padding:4px 12px;font-size:14px;margin-left:6px;vertical-align:middle}
@@ -107,7 +109,7 @@ button.small{min-height:34px;padding:4px 12px;font-size:14px;margin-left:6px;ver
 .days{display:grid;gap:12px}
 .day{background:var(--card);border-radius:16px;padding:14px 16px;display:grid;gap:8px}
 .day h3{font-size:22px}
-.day.today h3{color:var(--basil)}
+.day.today h3{color:var(--basilInk)}
 .day ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .day li{display:flex;align-items:center;gap:2px;background:var(--leaf);border-radius:99px;padding-left:14px;font-weight:600}
 .day li button.open{background:transparent;padding:6px 0;min-height:40px;font-weight:600}
@@ -125,10 +127,10 @@ button.small{min-height:34px;padding:4px 12px;font-size:14px;margin-left:6px;ver
 .rbtns .cookbtn{margin:0}
 .shopul{list-style:none;margin:0 0 8px;padding:0}
 .shopul li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
-.shopul input{width:24px;height:24px;accent-color:var(--basil);flex:none}
+.shopul input{width:24px;height:24px;accent-color:var(--basilInk);flex:none}
 .shopul label{flex:1}
 .shopul small{display:block;color:var(--soft);font-size:13px}
-.shopul small.buy{color:var(--basil)}
+.shopul small.buy{color:var(--basilInk)}
 .shopul li.got label{text-decoration:line-through;color:var(--soft)}
 .x{min-height:40px;min-width:40px;padding:0;background:transparent;color:var(--soft);font-size:22px}
 #shopForm{margin-bottom:14px}
@@ -152,7 +154,7 @@ button.small{min-height:34px;padding:4px 12px;font-size:14px;margin-left:6px;ver
 .rc:hover{border-color:var(--line)}
 .rc b{font-family:"DM Serif Display",Georgia,serif;font-weight:400;font-size:22px;line-height:1.1}
 .rc span{color:var(--soft);font-weight:500;font-size:14px}
-.tag{display:inline-block;background:transparent;color:var(--basil);border:1.5px solid var(--basil);border-radius:99px;padding:0 8px;font-size:13px;font-weight:600;width:max-content}
+.tag{display:inline-block;background:transparent;color:var(--basilInk);border:1.5px solid var(--basil);border-radius:99px;padding:0 8px;font-size:13px;font-weight:600;width:max-content}
 .empty{color:var(--soft)}
 /* recipe card */
 .rtop{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
@@ -167,7 +169,7 @@ button.small{min-height:34px;padding:4px 12px;font-size:14px;margin-left:6px;ver
 .ing ul{list-style:none;margin:0;padding:0}
 .ing li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}
 .ing li:first-child{border-top:0}
-.ing input{width:22px;height:22px;margin-top:2px;accent-color:var(--basil);flex:none}
+.ing input{width:22px;height:22px;margin-top:2px;accent-color:var(--basilInk);flex:none}
 .ing li.got label{text-decoration:line-through;color:var(--soft)}
 .ing .q{font-weight:700}
 ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
@@ -217,11 +219,13 @@ ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;
 .prep b{display:block;margin-bottom:4px}
 .prep ul{margin:0;padding-left:20px}
 .seg.small button{padding:6px 12px;min-height:38px;font-size:15px}
-.cbtns{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px;margin-top:auto;position:sticky;bottom:0;z-index:2;background:var(--basil);padding:10px 0 max(12px,env(safe-area-inset-bottom));box-shadow:0 -10px 14px -6px var(--basil)}
+.cbtns{display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr;gap:10px;margin-top:auto;position:sticky;bottom:0;z-index:2;background:var(--basil);padding:10px 0 max(12px,env(safe-area-inset-bottom));box-shadow:0 -10px 14px -6px var(--basil)}
 .cbtns button#cBack:not(:disabled){background:rgba(255,255,255,.24)}
 details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;display:flex;align-items:center}
 .cbtns button{min-height:60px;font-size:18px;background:rgba(255,255,255,.14);color:#fff}
 .cbtns button.p{background:var(--tom)}
+.cbtns button#cHold.on{background:#fff;color:#18201b}
+@media(max-width:420px){.cbtns{gap:6px}.cbtns button{font-size:16px;padding:8px 6px}}
 .say{color:#cfe3d6;font-size:15px}
 .say b{color:#fff}
 /* phone: tighter, calmer front page */
@@ -295,7 +299,7 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
      <p class="status">Recipe websites and recipe videos from YouTube, TikTok or Instagram. Some block the app from reading them. If that happens, you'll be asked to paste the recipe text or the video's caption instead.</p>
     </div>
     <div class="row">
-     <button class="p" id="tidyBtn" type="submit">Tidy it up</button>
+     <button class="p" id="tidyBtn" type="submit">Get recipe</button>
      <span class="status" id="addStatus"></span>
     </div>
     <p class="status hint">Pulls out just the ingredients and steps, and drops the rest.</p>
@@ -403,10 +407,11 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
   <div class="answer hidden" id="answer" aria-live="polite"></div>
   <div class="mic" id="mic"><span class="dot"></span><span id="micText">Microphone off</span><button id="micBtn" type="button" class="hidden">Listen</button></div>
   <div class="heard" id="heard"></div>
-  <details class="say"><summary>Voice commands</summary><p>Say <b>start</b>, <b>done</b> or <b>continue</b>, <b>repeat</b>, <b>back</b>, or <b>ingredients</b>. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. Timers start on their own; say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Only one timer runs at a time.</p></details>
+  <details class="say"><summary>Voice commands</summary><p>Say <b>start</b>, <b>done</b> or <b>continue</b>, <b>repeat</b>, <b>back</b>, or <b>ingredients</b>. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. On oven and stove steps a timer gets ready by itself; say <b>start</b> once the pan is in. Say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Only one timer runs at a time.</p></details>
   <div class="cbtns">
    <button id="cBack" type="button">Back</button>
    <button id="cRep" type="button">Repeat</button>
+   <button id="cHold" type="button">Pause</button>
    <button id="cNext" type="button" class="p">Start</button>
   </div>
  </div>
@@ -743,12 +748,19 @@ const AISLE_ORDER=['Fruit & veg','Meat & fish','Dairy & eggs','Bakery','Baking',
 const aisleOf=name=>{const n=String(name).toLowerCase();return (AISLES.find(([,re])=>re.test(n))||['Other'])[0]};
 const shopKey=n=>String(n).toLowerCase().replace(/\(.*?\)/g,'').split(',')[0].replace(/\s+/g,' ').trim().replace(/(oes|es|s)$/,m=>m==='oes'?'o':'').replace(/(ie)$/,'y');
 const SKIP=/^(salt|pepper|black pepper|salt and (black )?pepper|water|cold water|warm water|hot water|ice|boiling water)$/;
+/* 1 cup and 3 cups are the same unit: compare without the plural, then say it right for the total */
+const SING=/^(cup|tablespoon|teaspoon|stick|can|tin|clove|pound|ounce|lb|handful|gram|litre|liter|bag|packet|pack|jar|bottle|slice|piece|sprig|bunch|head|large egg|medium egg|egg)(s|es)?\b/i;
+const unitKey=u=>String(u).trim().toLowerCase().replace(SING,'$1').replace(/\s+/g,' ');
 function addQty(a,b){
  if(!a)return b||'';if(!b)return a;
  const re=new RegExp('^'+NUMS+'\\s*(.*)$'),pa=String(a).match(re),pb=String(b).match(re);
- if(pa&&pb&&pa[2].toLowerCase()===pb[2].toLowerCase()){const s=num(pa[1])+num(pb[1]);if(!isNaN(s))return fmt(s,pa[2])+(pa[2]?' '+pa[2]:'')}
+ if(pa&&pb&&unitKey(pa[2])===unitKey(pb[2])){const s=num(pa[1])+num(pb[1]);if(!isNaN(s)){const n=fmt(s,pa[2]),u=pa[2].replace(SING,'$1');
+  return n+(u?' '+(s>1&&SING.test(u)&&!/^lb$/i.test(u.split(' ')[0])?u.replace(SING,m=>/(ch|sh|x)$/i.test(m)?m+'es':m+'s'):u):'')}}
  return a+' + '+b;
 }
+/* tidy amounts saved before units were matched: "1 cup + 3 cups" becomes "4 cups" */
+const sumQty=q=>String(q||'').includes(' + ')?String(q).split(' + ').reduce((t,x)=>{const parts=t.split(' + ');const last=addQty(parts.pop(),x);return [...parts,last].join(' + ')}):q;
+extras.shop.forEach(x=>{if(x.qty)x.qty=sumQty(x.qty)});keepExtras();
 /* times: how many times this recipe should count (a meal planned twice counts twice) */
 function addToShop(r,times=1){
  let n=0;
@@ -969,7 +981,7 @@ $('#addForm').addEventListener('submit',async e=>{
  if(isPhoto?!photos.length:!txt){st.textContent=isPhoto?'Take or choose a photo first.':isUrl?'Paste a web address that starts with https://':'Paste a recipe first.';return}
  if(!sample){st.className='status err';st.textContent='The recipe helper isn\u2019t set up yet.';return}
  if(isPhoto&&!canImages){st.className='status err';st.textContent='Reading photos isn\u2019t available here. Paste the recipe text instead.';return}
- btn.disabled=true;st.textContent=isPhoto?'Reading your photo…':isUrl?'Finding that recipe online…':'Tidying your recipe…';
+ btn.disabled=true;st.textContent=isPhoto?'Reading your photo…':isUrl?'Finding that recipe online…':'Getting your recipe…';
  try{
   let images=null,picUrl='';
   if(isPhoto){try{images=await Promise.all(photos.map(shrink))}catch(x){throw{message:'That photo couldn\u2019t be opened. Try a JPEG photo from your camera.'}}}
@@ -982,7 +994,7 @@ $('#addForm').addEventListener('submit',async e=>{
   if(isUrl&&VID.test(txt)){
    /* recipe video: the words under it first, then a recipe page it links to, then (YouTube) watch it */
    const so=await helper({action:'social',url:txt}).catch(e=>{throw ['blocked','bad_url'].includes(e&&e.code)?{}:e});
-   const cap=String(so.text||'').trim(),name=so.title?` called "${so.title}"`:'';picUrl=so.image||'';
+   const cap=String(so.text||'').trim(),name=so.title&&!/^(youtube|tiktok|instagram|facebook)$/i.test(so.title)?` called "${so.title}"`:'';picUrl=so.image||'';
    if(so.link){const pg=await helper({action:'page',url:so.link}).catch(()=>({}));if(pg.recipe&&pg.recipe.ingredients.length&&pg.recipe.steps.length){v=fromSchema(pg.recipe);picUrl=picUrl||pg.image||''}}
    if(!v&&cap.length>60&&/\d/.test(cap)){st.textContent='Reading the video’s description…';v=await sample.json(`Here are the words under a recipe video${name} (${txt}):
 <<<
@@ -1001,10 +1013,14 @@ ${cap.slice(0,3000)}
 ${SCHEMA}`,{video:txt})}
    if(!v||v.error)throw{};
   }else if(isUrl){
-   const pg=await helper({action:'page',url:txt}).catch(e=>{throw ['blocked','bad_url'].includes(e&&e.code)?{}:e});picUrl=pg.image||'';
+   const pg=await helper({action:'page',url:txt}).catch(e=>{if(e&&e.code==='blocked')return{};throw e&&e.code==='bad_url'?{}:e});picUrl=pg.image||'';
    if(pg.recipe&&pg.recipe.ingredients.length&&pg.recipe.steps.length)v=fromSchema(pg.recipe);
-   else if(pg.text&&pg.text.length>200)v=await sample.json(`Here is the text of the recipe page ${txt}:\n<<<\n${pg.text}\n>>>\n\n${SCHEMA}`);
-   else throw{};
+   else if(pg.text&&pg.text.length>200)v=await sample.json(`Here is the text of the recipe page ${txt}:\n<<<\n${pg.text}\n>>>\n\n${SCHEMA}`).catch(()=>null);
+   /* some big sites (Allrecipes, Food Network, Serious Eats) turn the helper away: Gemini looks the recipe up itself */
+   if(!v||v.error||!Array.isArray(v.steps)||!v.steps.length){st.textContent='That site is slow to share. Looking the recipe up another way…';
+    v=await sample.json(`Open this recipe page and read it: ${txt}\nIf the page won't open, search the web for this exact recipe from this same website. Copy that exact recipe, with its own amounts and steps. Never make up or swap in a different recipe. If you can't find this exact recipe, return {"error":"not found"}.\n\n${SCHEMA}`,{web:true}).catch(()=>null);
+    if(v&&v.error)v=null}
+   if(!v)throw{};
   }else v=await sample.json(prompt,{...(images?{images}:{})});
   if(!v||v.error||!Array.isArray(v.steps)||!v.steps.length)throw{message:(v&&v.error)||"Couldn't find a recipe in that text."};
   const ings=(v.ingredients||[]).map(i=>({qty:String(i.qty||''),item:String(i.item||'')})).filter(i=>i.item);
@@ -1038,7 +1054,7 @@ $('#mPhoto').onclick=()=>setMode('photo');
 let photos=[];
 $('#photo').addEventListener('change',e=>{
  photos=[...e.target.files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic)$/i.test(f.name)).slice(0,4);
- $('#photoNote').textContent=photos.length?`${photos.length} photo${photos.length>1?'s':''} ready. Tap Tidy it up.`:'Snap a recipe card, a cookbook page or a handwritten recipe.';
+ $('#photoNote').textContent=photos.length?`${photos.length} photo${photos.length>1?'s':''} ready. Tap Get recipe.`:'Snap a recipe card, a cookbook page or a handwritten recipe.';
 });
 async function shrink(file){
  const bmp=await createImageBitmap(file);
@@ -1067,12 +1083,13 @@ function startCook(){
  say((pl.length?'Before you start: '+pl.map(x=>x.replace(/[.!]+$/,'')).join('. ')+'. ':'')+'Ready when you are. Say start to hear step one.');
  snap();
 }
-function exitCook(){
+function exitCook(done){
+ if(done===true)timers.splice(0,timers.length);
  $('#cook').classList.add('hidden');wantMic=false;
  try{dict&&dict.stop()}catch(e){}
  hush();try{wake&&wake.release()}catch(e){}wake=null;step=-1;drawTimers();if(view==='rec')drawRec();snap();
 }
-$('#exitCook').onclick=exitCook;
+$('#exitCook').onclick=()=>exitCook();
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cook').classList.contains('hidden'))exitCook()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wake===null&&!$('#cook').classList.contains('hidden'))try{navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}});
 
@@ -1107,20 +1124,30 @@ function spokenStep(){
 }
 function go(d){
  const r=cur();if(!r)return;
- if(step>=r.steps.length&&d>0){exitCook();return}
+ if(step>=r.steps.length&&d>0){exitCook(true);return}
  step=Math.max(0,Math.min(r.steps.length,step+d));
  let extra='';
  /* reaching the end counts as having made it (once per cooking session) */
  if(step>=r.steps.length&&!r.example&&!cookedThisTime){cookedThisTime=true;const x=recipes.find(y=>y.id===r.id);if(x)put({...x,cooked:[...(x.cooked||[]),Date.now()].slice(-50)})}
- if(d>0&&step<r.steps.length){const m=stepMinutes(r.steps[step]);if(m&&addTimer(step,m))extra=` I've started the ${timerName(r.steps[step],step).toLowerCase()} timer for ${mins(m)}.`}
+ if(d>0&&step<r.steps.length){const m=cookMinutes(r.steps[step]);if(m&&addTimer(step,m,'',true))extra=` Your ${timerName(r.steps[step],step).toLowerCase()} timer for ${mins(m)} is ready. Say start when it's in.`}
  drawStep();say(spokenStep()+extra);snap();
 }
-$('#cNext').onclick=()=>go(1);
-$('#cBack').onclick=()=>go(-1);
+$('#cNext').onclick=()=>{held=null;syncHold();go(1)};
+$('#cBack').onclick=()=>{held=null;syncHold();go(-1)};
+$('#cHold').onclick=()=>run(held?'next':'hold');
 $('#cRep').onclick=()=>{if(step<0)go(1);else say(spokenStep())};
 
 /* timers: start by themselves on a step that has a wait */
 const timers=[];let actx=null;
+/* a timer starts by itself only for real cooking time: in the oven, on the stove, in the pot.
+   Mixing, whisking, chilling or resting for a few minutes gets no timer (say "set a timer" for one). */
+const COOKW=/\b(bake[sd]?|baking|roast\w*|simmer\w*|boil\w*|cook\w*|fry|fries|fried|frying|saut[eé]\w*|sear\w*|grill\w*|broil\w*|braise\w*|steam\w*|poach\w*|toast\w*|brown\w*|caramel\w*|reduce\w*|air[- ]fry\w*|slow cook\w*|pressure cook\w*|oven|stove|skillet|pan|pot)\b/i;
+const NOTCOOK=/\b(mix|mixing|whisk\w*|beat\w*|stir in|knead\w*|blend\w*|chill\w*|refrigerat\w*|fridge|freez\w*|rest\w*|marinat\w*|soak\w*|rise|proof\w*|cool\w*|set aside|stand)\b/i;
+function cookMinutes(s){
+ const t=String(s.text||''),re=/(\d+(?:\.\d+)?)(?:\s*(?:to|-|–|or)\s*\d+(?:\.\d+)?)?\s*(hours?|hrs?|minutes?|mins?)\b/gi;let m;
+ /* look at each time in the step with the words just before it, e.g. "mix for 2 minutes, then bake for 12 minutes" gives 12 */
+ while(m=re.exec(t)){const part=t.slice(0,m.index).split(/[.;,]|\bthen\b|\band\b/i).pop();if(COOKW.test(part)&&!NOTCOOK.test(part))return parseFloat(m[1])*(/^h/i.test(m[2])?60:1)}
+ return COOKW.test(t)&&!NOTCOOK.test(t)?stepMinutes(s):0}
 function stepMinutes(s){
  if(s.minutes>0)return s.minutes;
  const m=s.text.toLowerCase().match(/(\d+(?:\.\d+)?)(?:\s*(?:to|-|–|or)\s*\d+(?:\.\d+)?)?\s*(hours?|hrs?|minutes?|mins?)\b/);
@@ -1128,11 +1155,11 @@ function stepMinutes(s){
 }
 const mins=m=>m>=60?(Math.floor(m/60)+' hour'+(m>=120?'s':'')+(m%60?' '+(m%60)+' minutes':'')):m+' minute'+(m===1?'':'s');
 const clock=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
-function addTimer(si,m,name){
+function addTimer(si,m,name,wait){
  const r=cur();if(!m||(si>=0&&timers.some(t=>t.rid===(r&&r.id)&&t.si===si&&!t.ring)))return false;
  name=name||(si>=0?timerName(r.steps[si],si):'Timer');
  timers.splice(0,timers.length);
- timers.push({id:Date.now()+Math.random(),rid:r&&r.id,si,m,name,label:name+' · '+mins(m),end:Date.now()+m*60000,left:m*60000,paused:false,ring:false,rang:0});
+ timers.push({id:Date.now()+Math.random(),rid:r&&r.id,si,m,name,label:name+' · '+mins(m),end:Date.now()+m*60000,left:m*60000,paused:!!wait,ready:!!wait,ring:false,rang:0});
  drawTimers();return true;
 }
 function chime(){
@@ -1141,16 +1168,17 @@ function chime(){
 }
 function tTap(id,act){
  const i=timers.findIndex(t=>t.id==id);if(i<0)return;const t=timers[i];
- if(act==='r'){t.ring=false;t.paused=false;t.left=t.m*60000;t.end=Date.now()+t.left}
+ if(act==='r'){t.ring=false;t.paused=false;t.ready=false;t.left=t.m*60000;t.end=Date.now()+t.left}
  else if(act==='x'||t.ring)timers.splice(i,1);
- else if(t.paused){t.paused=false;t.end=Date.now()+t.left}
+ else if(t.paused){t.paused=false;t.ready=false;t.end=Date.now()+t.left}
  else{t.paused=true;t.left=t.end-Date.now()}
  drawTimers();
 }
 function drawTimers(){
  const cooking=!$('#cook').classList.contains('hidden');
- const html=timers.map(t=>{const left=t.paused?t.left:t.end-Date.now();return `<div class="tm${t.paused?' paused':''}${t.ring?' ring':''}"><div><span class="clock">${t.ring?'Done!':clock(left)}</span><small>${esc(t.label)}${t.paused?' · paused':''}</small></div>${t.ring?`<button type="button" data-t="${t.id}" data-a="x">Stop alarm</button>`:`<button type="button" data-t="${t.id}" data-a="p">${t.paused?'Start':'Pause'}</button><button type="button" data-t="${t.id}" data-a="r" aria-label="Reset timer">Reset</button><button type="button" data-t="${t.id}" data-a="x" aria-label="Cancel timer">Cancel</button>`}</div>`}).join('');
+ const html=timers.map(t=>{const left=t.paused?t.left:t.end-Date.now();return `<div class="tm${t.paused?' paused':''}${t.ring?' ring':''}"><div><span class="clock">${t.ring?'Done!':clock(left)}</span><small>${esc(t.label)}${t.ready?' · tap Start when it\u2019s in':t.paused?' · paused':''}</small></div>${t.ring?`<button type="button" data-t="${t.id}" data-a="x">Stop alarm</button>`:`<button type="button" data-t="${t.id}" data-a="p">${t.paused?'Start':'Pause'}</button><button type="button" data-t="${t.id}" data-a="r" aria-label="Reset timer">Reset</button><button type="button" data-t="${t.id}" data-a="x" aria-label="Cancel timer">Cancel</button>`}</div>`}).join('');
  $('#cTimers').innerHTML=cooking?html:'';$('#mini').innerHTML=cooking?'':html;
+ const on=!cooking&&!!timers.length;document.body.classList.toggle('timing',on);if(on)document.body.style.setProperty('--miniH',$('#mini').offsetHeight+'px');
 }
 for(const box of ['#cTimers','#mini'])$(box).addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)tTap(b.dataset.t,b.dataset.a)});
 setInterval(()=>{
@@ -1300,32 +1328,39 @@ async function swap(r,n){
 }
 $('#askForm').addEventListener('submit',e=>{e.preventDefault();const q=$('#askBox').value.trim();if(!q)return;$('#askBox').value='';ask(q)});
 const SERV=/\b(make it|make this|make enough) (for )?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\b|\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten|twelve) (people|servings|portions)\b|\b(double|halve|half) (it|the recipe|the amounts)\b/;
+/* firedAt: how many words of this phrase were already used for a command. The phone often runs
+   "next ... pause" together as one phrase, so later words still count once the first command fired. */
+let firedAt=0;
 function hear(text,final){
  const t=String(text||'').toLowerCase();
  if(t)$('#heard').textContent='Heard: "'+t.slice(-60)+'"';
- const tail=t.split(/\s+/).slice(-4).join(' ');
+ const words=t.split(/\s+/).filter(Boolean);if(firedAt>words.length)firedAt=words.length;
+ const tail=words.slice(firedAt).slice(-4).join(' ');
+ const done=()=>{if(final){firedAt=0;fired=false}};
  /* while she talks, only "pause" / "stop" get through, and only if she isn't saying that word herself */
  if(speaking||Date.now()<quietUntil){
-  if(!fired&&speaking){const h=CMDS.find(([re])=>re.test(tail));if(h&&(h[1]==='hold'||h[1]==='stop')&&!echo(tail.match(h[0])[0],true)){fired=true;run(h[1])}}
-  if(final)fired=false;return}
- if(echo(final?t:tail)){if(final)fired=false;return}
+  if(speaking&&tail){const h=CMDS.find(([re])=>re.test(tail));if(h&&(h[1]==='hold'||h[1]==='stop')&&!echo(tail.match(h[0])[0],true)){fired=true;firedAt=words.length;run(h[1])}}
+  done();return}
+ if(echo(final?t:tail)){done();return}
  /* serving changes, new timers and questions wait for the whole phrase */
  if(SERV.test(t)){if(final){lastHeard=t;if(!fired)run('serv');fired=false}return}
  if(XTIMER.test(t)){if(final){if(!fired&&!$('#cook').classList.contains('hidden'))extraTimer(t);fired=false}return}
  if(QWORD.test(t.trim())){if(final){if(!fired&&!$('#cook').classList.contains('hidden'))ask(t);fired=false}return}
- if(!fired){
+ if(tail){
   const hit=CMDS.find(([re])=>re.test(tail));
-  if(hit){fired=true;run(hit[1])}
+  if(hit){fired=true;firedAt=words.length;run(hit[1])}
  }
- if(final)fired=false;
+ done();
 }
-function run(c){
+function syncHold(){const b=$('#cHold');if(b){b.textContent=held?'Continue':'Pause';b.classList.toggle('on',!!held)}}
+function run(c){run0(c);syncHold()}
+function run0(c){
  const r=cur();if(!r||$('#cook').classList.contains('hidden'))return;
  if(c==='hold'&&held){hush();say('Okay, I\u2019ll wait.');return}
- if(c==='hold'){const was=speaking;hush();const t=timers.find(t=>!t.ring&&!t.paused);if(t)tTap(t.id,'p');held={tid:t&&t.id,rest:was?saidParts.slice(saidIdx).filter(x=>!/^\s*I've started the/.test(x)).join(' ').trim():''};say(t?'Okay, I\u2019ve stopped the timer too. I\u2019ll wait.':'Okay, I\u2019ll wait.');$('#heard').textContent='Paused. Say continue when you\u2019re ready.';return}
+ if(c==='hold'){const was=speaking;hush();const t=timers.find(t=>!t.ring&&!t.paused);if(t)tTap(t.id,'p');held={tid:t&&t.id,rest:was?saidParts.slice(saidIdx).filter(x=>!/^\s*(I've started the|Your .* timer for .* is ready)/.test(x)).join(' ').trim():''};say(t?'Okay, I\u2019ve stopped the timer too. I\u2019ll wait.':'Okay, I\u2019ll wait.');$('#heard').textContent='Paused. Say continue when you\u2019re ready.';return}
  if(held&&(c==='next'||c==='start')){const h=held;held=null;const t=h.tid&&timers.find(x=>x.id===h.tid&&x.paused);if(t)tTap(t.id,'p');if(step<0)go(1);else say((t?`Okay, the timer is running again with ${clock(t.left)} to go. `:'Okay. ')+h.rest);return}
  held=null;
- if(c==='start'){if(step<0)go(1);return}
+ if(c==='start'){if(step<0)go(1);else{const t=timers.find(x=>x.ready);if(t){tTap(t.id,'p');say(`Timer started. ${clock(t.left)} to go.`)}}return}
  if(c==='next'){go(1);return}
  if(c==='repeat'){if(step<0)go(1);else say(spokenStep());return}
  if(c==='back'){if(step>0)go(-1);return}
@@ -1348,7 +1383,7 @@ function takeShare(){
  if(!val.trim())return;
  show('lib');
  if(m[1]==='u'){setMode('link');$('#link').value=val}else{setMode('text');$('#paste').value=val;draft=val}
- const st=$('#addStatus');st.className='status';st.textContent='Shared from your phone. Tap Tidy it up.';
+ const st=$('#addStatus');st.className='status';st.textContent='Shared from your phone. Tap Get recipe.';
  $('#addForm').scrollIntoView({block:'start'});$('#tidyBtn').focus();
 }
 addEventListener('hashchange',takeShare);
@@ -1387,7 +1422,7 @@ async function helper(body){
 const blob64=b=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(b)});
 sample=async function(prompt,opts={}){
  const images=opts.images?await Promise.all(opts.images.map(async b=>({mime:b.type||'image/jpeg',data:await blob64(b)}))):undefined;
- const j=await helper({action:'ai',prompt,images,...(opts.video?{video:opts.video}:{})});
+ const j=await helper({action:'ai',prompt,images,...(opts.video?{video:opts.video}:{}),...(opts.web?{web:true}:{})});
  return {text:String(j.text||'')};
 };
 sample.json=async function(prompt,opts){
