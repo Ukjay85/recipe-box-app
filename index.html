@@ -37,8 +37,17 @@ header .wrap{display:flex;align-items:center;gap:18px;justify-content:space-betw
 header h1{font-size:clamp(34px,6vw,50px)}
 header p{margin:6px 0 0;color:#cfe3d6;max-width:46ch}
 header svg{flex:none;width:96px;height:auto}
+@media(max-width:600px){
+ header.band{padding-block:14px}
+ header .wrap{flex-wrap:nowrap;gap:12px}
+ header h1{font-size:30px}
+ header p{font-size:14px;margin-top:2px}
+ header svg{width:52px}
+ .swap{padding:2px 8px;min-height:32px;font-size:13px}
+ .ing li{gap:8px}
+}
 .hidden{display:none!important}
-.add{display:grid;gap:12px;background:var(--leaf);border-radius:18px;padding:18px}
+.add{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;background:var(--leaf);border-radius:18px;padding:18px}
 .add h2{font-size:26px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .seg{display:flex;gap:6px;background:var(--bg);border-radius:14px;padding:5px;width:max-content;max-width:100%;flex-wrap:wrap}
@@ -60,19 +69,26 @@ input[type=url]{width:100%;border:1.5px solid var(--line);border-radius:12px;bac
 .status.err{color:var(--tom);font-weight:600}
 .libhead{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin:28px 0 12px}
 .libhead h2{font-size:30px}
-.letter{grid-column:1/-1;font-size:24px;color:var(--tom);margin:10px 0 -4px;border-bottom:1.5px solid var(--line);padding-bottom:4px}
+.letter{grid-column:1/-1;font-size:24px;color:var(--basil);margin:10px 0 -4px;border-bottom:1.5px solid var(--line);padding-bottom:4px}
 .tabs{background:var(--basil);padding:0 max(5vw,16px)}
 .tabs .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 .tabs button{background:transparent;color:#cfe3d6;border-radius:12px 12px 0 0;padding:10px 18px;flex:none}
 .tabs button[aria-current=page]{background:var(--bg);color:var(--ink)}
+@media(max-width:600px){
+ .tabs{padding:0 12px 10px}
+ .tabs .wrap{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ .tabs button{border-radius:12px;padding:8px 6px;font-size:15px;background:rgba(255,255,255,.08)}
+}
 .badge{display:inline-block;min-width:22px;padding:0 6px;border-radius:99px;background:var(--tom);color:#fff;font-size:13px;line-height:22px;text-align:center}
 .badge:empty{display:none}
 .ing li{flex-wrap:wrap}
 .ing label{flex:1}
 .swap{min-height:36px;padding:4px 10px;font-size:14px;background:transparent;border:1.5px solid var(--line);color:var(--soft)}
 .swapans{flex-basis:100%;background:var(--bg);border-radius:12px;padding:10px 12px;font-size:15px;white-space:pre-line}
-.glink{display:inline-block;margin-top:6px;font-weight:600;color:var(--tom)}
+.glink{display:inline-block;margin-top:6px;font-weight:600;color:var(--basil)}
 .answer .glink{color:#c23620}
+.hint{margin:6px 0 0}
+button.small{min-height:34px;padding:4px 12px;font-size:14px;margin-left:6px;vertical-align:middle}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 14px}
 .chips button{min-height:38px;padding:6px 14px;border-radius:99px;background:var(--card);font-size:15px}
 .chips button[aria-pressed=true]{background:var(--basil);color:#fff}
@@ -88,7 +104,7 @@ input[type=url]{width:100%;border:1.5px solid var(--line);border-radius:12px;bac
 .days{display:grid;gap:12px}
 .day{background:var(--card);border-radius:16px;padding:14px 16px;display:grid;gap:8px}
 .day h3{font-size:22px}
-.day.today h3{color:var(--tom)}
+.day.today h3{color:var(--basil)}
 .day ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .day li{display:flex;align-items:center;gap:2px;background:var(--leaf);border-radius:99px;padding-left:14px;font-weight:600}
 .day li button.open{background:transparent;padding:6px 0;min-height:40px;font-weight:600}
@@ -96,7 +112,7 @@ input[type=url]{width:100%;border:1.5px solid var(--line);border-radius:12px;bac
 .match{background:var(--card);border-radius:16px;padding:14px 16px;margin-top:12px;display:grid;gap:6px}
 .match b{font-family:"DM Serif Display",Georgia,serif;font-weight:400;font-size:22px}
 .bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--tom)}
+.bar i{display:block;height:100%;background:var(--basil)}
 .serv{display:inline-flex;align-items:center;gap:8px;background:var(--leaf);border-radius:99px;padding:3px}
 .serv button{min-height:40px;min-width:40px;padding:0;border-radius:99px;background:var(--bg);font-size:20px;line-height:1}
 .serv span{padding:0 6px;color:var(--ink)}
@@ -104,7 +120,7 @@ input[type=url]{width:100%;border:1.5px solid var(--line);border-radius:12px;bac
 .rbtns .cookbtn{margin:0}
 .shopul{list-style:none;margin:0 0 8px;padding:0}
 .shopul li{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
-.shopul input{width:24px;height:24px;accent-color:var(--tom);flex:none}
+.shopul input{width:24px;height:24px;accent-color:var(--basil);flex:none}
 .shopul label{flex:1}
 .shopul small{display:block;color:var(--soft);font-size:13px}
 .shopul li.got label{text-decoration:line-through;color:var(--soft)}
@@ -122,7 +138,7 @@ input[type=url]{width:100%;border:1.5px solid var(--line);border-radius:12px;bac
 .rc:hover{border-color:var(--line)}
 .rc b{font-family:"DM Serif Display",Georgia,serif;font-weight:400;font-size:22px;line-height:1.1}
 .rc span{color:var(--soft);font-weight:500;font-size:14px}
-.tag{display:inline-block;background:var(--tom);color:#fff;border-radius:99px;padding:1px 9px;font-size:13px;font-weight:600;width:max-content}
+.tag{display:inline-block;background:transparent;color:var(--basil);border:1.5px solid var(--basil);border-radius:99px;padding:0 8px;font-size:13px;font-weight:600;width:max-content}
 .empty{color:var(--soft)}
 /* recipe card */
 .rtop{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
@@ -137,13 +153,13 @@ input[type=url]{width:100%;border:1.5px solid var(--line);border-radius:12px;bac
 .ing ul{list-style:none;margin:0;padding:0}
 .ing li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}
 .ing li:first-child{border-top:0}
-.ing input{width:22px;height:22px;margin-top:2px;accent-color:var(--tom);flex:none}
+.ing input{width:22px;height:22px;margin-top:2px;accent-color:var(--basil);flex:none}
 .ing li.got label{text-decoration:line-through;color:var(--soft)}
 .ing .q{font-weight:700}
 ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
 ol.steps li{counter-increment:s;display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 ol.steps li:first-child{border-top:0}
-ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;background:var(--tom);color:#fff;display:grid;place-items:center;font-weight:700}
+ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;background:var(--basil);color:#fff;display:grid;place-items:center;font-weight:700}
 .uses{color:var(--soft);font-size:14px;margin-top:4px}
 .tips{margin-top:24px;background:var(--card);border-radius:16px;padding:14px 18px}
 .tips ul{margin:6px 0 0;padding-left:20px}
@@ -218,7 +234,7 @@ ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;
   <button type="button" data-v="lib" aria-current="page">Recipes</button>
   <button type="button" data-v="plan" aria-current="false">Week plan</button>
   <button type="button" data-v="shop" aria-current="false">Shopping list <span class="badge" id="shopCount"></span></button>
-  <button type="button" data-v="fridge" aria-current="false">What can I make?</button>
+  <button type="button" data-v="fridge" aria-current="false">Use what I have</button>
  </div>
 </nav>
 
@@ -247,10 +263,11 @@ ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;
      <button class="p" id="tidyBtn" type="submit">Tidy it up</button>
      <span class="status" id="addStatus"></span>
     </div>
+    <p class="status hint">Pulls out just the ingredients and steps, and drops the rest.</p>
    </form>
 
    <div class="libhead">
-    <div><h2>Your recipes</h2><span class="status" id="count"></span></div>
+    <div><h2>Your recipes</h2><span class="status" id="count"></span> <button type="button" class="g small" id="tryEx">Try example</button></div>
     <input type="search" id="find" placeholder="Search recipes" aria-label="Search recipes">
    </div>
    <div class="chips" id="chips" role="group" aria-label="Show"></div>
@@ -281,7 +298,7 @@ ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;
 
   <section id="fridge" class="hidden">
    <div class="libhead">
-    <div><h2>What can I make?</h2><span class="status">Type or say what's in your fridge and cupboards. Salt, pepper, oil and water are taken as given.</span></div>
+    <div><h2>Use what I have</h2><span class="status">Type or say what's in your fridge and cupboards. Salt, pepper, oil and water are taken as given.</span></div>
    </div>
    <form class="row" id="haveForm">
     <input type="text" id="have" placeholder="e.g. chicken, potatoes, lemon, garlic" aria-label="What you have" style="flex:1;min-width:200px">
@@ -413,14 +430,14 @@ function drawList(){
  const q=$('#find').value.trim().toLowerCase();
  const rs=all().filter(r=>!q||(r.title+' '+r.ingredients.map(i=>i.item).join(' ')+' '+(r.notes||'')+' '+(r.category||'')).toLowerCase().includes(q))
   .filter(r=>filter==='all'||(filter==='fav'?r.fav:r.category===filter.slice(2)))
-  .filter(r=>!r.example||filter==='all');
+  .filter(r=>!r.example);
  const n=recipes.length;
  $('#count').textContent=n?`${n} saved, A to Z`:'None saved yet';
  let last='';
  $('#list').innerHTML=rs.length?rs.map(r=>{
-  const L=r.example?'Example':(sortKey(r.title)[0]||'#').toUpperCase().replace(/[^A-Z]/,'#');
+  const L=(sortKey(r.title)[0]||'#').toUpperCase().replace(/[^A-Z]/,'#');
   const head=L!==last?`<h3 class="letter">${esc(L)}</h3>`:'';last=L;
-  return head+card(r)}).join(''):'<p class="empty">No recipes match that search.</p>';
+  return head+card(r)}).join(''):`<p class="empty">${n?'No recipes match that search.':'No recipes yet. Paste one above, or tap <b>Try example</b> to see how it works.'}</p>`;
 }
 function card(r){
  const last=r.cooked&&r.cooked.length?r.cooked[r.cooked.length-1]:0;
@@ -428,6 +445,7 @@ function card(r){
 }
 $('#list').addEventListener('click',e=>{const b=e.target.closest('.rc');if(b){justSaved=false;open(b.dataset.id)}});
 $('#find').addEventListener('input',drawList);
+$('#tryEx').onclick=()=>{justSaved=false;open(EXAMPLE.id)};
 
 /* ---------- recipe card ---------- */
 function open(id){curId=id;editing=false;show('rec');drawRec();scrollTo(0,0)}
@@ -703,7 +721,7 @@ function drawMatches(){
  const have=$('#have').value.toLowerCase().split(/,|\band\b|\n/).map(x=>shopKey(x.trim())).filter(Boolean);
  const box=$('#matches');
  if(!have.length){box.innerHTML='';return}
- const rs=all().map(r=>{
+ const rs=all().filter(r=>!r.example).map(r=>{
   const need=r.ingredients.filter(i=>{const k=shopKey(i.item);return !BASICS.test(k)&&!SKIP.test(k)});
   const got=need.filter(i=>{const k=shopKey(i.item);return have.some(h=>k.includes(h)||h.includes(k))});
   return {r,need,got,miss:need.filter(i=>!got.includes(i))}}).filter(m=>m.got.length).sort((a,b)=>a.miss.length-b.miss.length||b.got.length-a.got.length).slice(0,12);
