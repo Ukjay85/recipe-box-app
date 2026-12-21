@@ -321,6 +321,14 @@ header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
 @keyframes flash{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 4px var(--tom,#e2432b)}}
 #kitchen.flash{animation:flash 1.4s ease}
 @media(min-width:601px){header.band{padding-block:clamp(14px,1.8vw,26px)}}
+.hchip{display:inline-flex;align-items:center;gap:6px;background:var(--card);border-radius:99px;padding:4px 6px 4px 14px;font-size:15px;min-height:38px}
+.hchip button{min-height:30px;padding:2px 10px;border-radius:99px;font-size:13px;background:transparent;border:1px solid var(--line)}
+.hchip .hx{border:0;font-size:17px;padding:2px 8px}
+.hchip.soon{background:light-dark(#fff3d6,#3a3016)}.hchip.urgent{background:light-dark(#ffe1d9,#43201a)}
+.usesoon{display:block;color:var(--tom,#c8402a);font-weight:600;font-size:14px;margin:2px 0 6px}
+.lo-note{margin:4px 0;font-size:14px;color:var(--basilInk)}
+.lo-pick{margin-top:6px;font-size:14px;min-height:36px}
+.lo-day{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--leaf);border-radius:10px;padding:6px 10px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -348,6 +356,7 @@ header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
 
   <section id="lib">
    <div class="remind hidden" id="remind" role="status"></div>
+   <div class="remind hidden" id="soonBox" role="status"></div>
    <form class="add" id="addForm">
     <h2>Add a recipe</h2>
     <p class="addnote">Put a recipe, a link or a photo in the box below.</p>
@@ -434,6 +443,8 @@ header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
     <button class="p" type="submit">Add</button>
    </form>
    <div class="chips" id="haveChips" role="group" aria-label="What you have"></div>
+   <input type="date" id="haveDate" class="vh" aria-label="Use-by date">
+   <p class="status hint" id="haveHint">Tap 📅 on an item to give it a use-by date. Recipes that use things going off soon come first.</p>
    <div id="matches"></div>
   </section>
 
@@ -825,7 +836,12 @@ $('#bigText').addEventListener('change',e=>{document.documentElement.classList.t
 
 /* ---------- defrost reminder: tomorrow's planned meat or fish ---------- */
 const FROZEN=/\b(chicken|beef|pork|lamb|turkey|sausages?|mince|ground (beef|turkey|pork|lamb)|steaks?|salmon|cod|haddock|fish|shrimp|prawns?|bacon|ham|chops?|ribs|meatballs)\b/i;
-function drawRemind(){
+function drawSoon(){const box=$('#soonBox');if(!box)return;const s=soonItems().filter(x=>daysLeft(haveDates[x.toLowerCase()])>=0&&daysLeft(haveDates[x.toLowerCase()])<=2);
+ let gone='';try{gone=localStorage.getItem('recipebox.soonOk')||''}catch(e){}const key=dkey(new Date())+'|'+s.join(',');
+ if(!s.length||gone===key){box.classList.add('hidden');return}
+ box.innerHTML=`<p>⏰ <b>Use soon:</b> ${esc(s.map(x=>x+' ('+useLabel(haveDates[x.toLowerCase()]).replace(/^use /,'')+')').join(', '))}.</p><button type="button" id="soonGo">See recipes</button><button type="button" id="soonOk">Done</button>`;
+ box.classList.remove('hidden');$('#soonGo').onclick=()=>{show('fridge');scrollTo(0,0)};$('#soonOk').onclick=()=>{try{localStorage.setItem('recipebox.soonOk',key)}catch(e){}box.classList.add('hidden')}}
+function drawRemind(){drawSoon();
  const box=$('#remind'),t=new Date();t.setDate(t.getDate()+1);const k=dkey(t);
  const ids=((extras.plan||{})[k]||[]).filter(byId);
  const hits=ids.map(byId).map(r=>{const i=r.ingredients.find(i=>FROZEN.test(i.item));return i?[r,(String(i.item).match(FROZEN)||[''])[0].toLowerCase()]:null}).filter(Boolean);
@@ -981,6 +997,7 @@ function show(v){
 $('#kitchenGo').onclick=()=>{const k=$('#kitchen');k.scrollIntoView({behavior:'smooth',block:'start'});k.classList.remove('flash');void k.offsetWidth;k.classList.add('flash')};
 $('#backupNow').onclick=()=>{const b=$('#saveAll');if(b&&!b.classList.contains('hidden')){b.click();return}const f=$('#saveAll')?.closest('.files');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})};
 $('#days').addEventListener('click',e=>{if(e.target.closest('[data-golib]')){show('lib');scrollTo(0,0)}});
+$('#haveDate').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;if(e.target.value)haveDates[k]=e.target.value;else delete haveDates[k];e.target.classList.add('vh');saveHave();drawHave();drawSoon()});
 /* the title and the pot go back to the recipe list */
 document.querySelectorAll('header .home').forEach(el=>{const go=()=>{show('lib');scrollTo(0,0)};el.addEventListener('click',go);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})});
 /* the phone's Back button moves between the app's own pages instead of leaving the app */
@@ -1348,6 +1365,8 @@ const dkey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Str
 function weekDays(){const out=[],d=new Date();d.setHours(12,0,0,0);for(let i=0;i<7;i++){out.push(new Date(d));d.setDate(d.getDate()+1)}return out}
 /* Each planned recipe: ready by when, so start when. Dinners start out at your usual dinner time; the rest wait for you to pick. */
 extras.when=extras.when||{};
+/* leftovers: day -> [{id, from: the day it's cooked}] */
+extras.left=extras.left||{};
 const whenOf=(k,r)=>{const w=extras.when[k+'|'+r.id];return w!=null?w:NOTDINNER.includes(r.category)?'':readyAt};
 const fmtMins=m=>m>=60?`${Math.floor(m/60)} hr${m%60?' '+m%60+' min':''}`:`${m} min`;
 function planTimes(k,r){
@@ -1356,27 +1375,40 @@ function planTimes(k,r){
  if(!w)return `<div class="pl-time">${inp}<span>Takes ${fmtMins(m)}. Pick a time to see when to start.</span></div>`;
  const [hh,mm]=w.split(':').map(Number),end=new Date(k+'T00:00:00');end.setHours(hh,mm||0,0,0);const start=new Date(end-m*6e4),late=k===dkey(new Date())&&start<Date.now()&&end>Date.now();
  return `<div class="pl-time">${inp}<span class="pl-when">Start <b>${hhmm(start)}</b>${dkey(start)!==k?' the day before':''} · Done <b>${hhmm(end)}</b></span>${late?'<span style="color:var(--tom)">That start is already past, so it will be a little late.</span>':''}</div>`}
+const onDay=k=>{const n=dayName(k);return n==='today'||n==='tomorrow'?n:'on '+n};
+function dayName(k){const t=dkey(new Date()),d=new Date(k+'T12:00:00'),tm=new Date();tm.setDate(tm.getDate()+1);return k===t?'today':k===dkey(tm)?'tomorrow':d.toLocaleDateString(undefined,{weekday:'long'})}
 function drawPlan(){
+ extras.left=extras.left||{};
  const today=dkey(new Date()),keys=weekDays().map(dkey);
  for(const k of Object.keys(extras.plan))if(k<today)delete extras.plan[k];
  for(const k of Object.keys(extras.when))if(k.slice(0,10)<today)delete extras.when[k];
+ for(const k of Object.keys(extras.left))if(k<today)delete extras.left[k];
  const rs=all().filter(r=>!r.example);
  /* the "add this week" button only shows once something is planned */
  $('#planShop').classList.toggle('hidden',!keys.some(k=>(extras.plan[k]||[]).some(byId)));
  if(!rs.length){$('#days').innerHTML='<div class="planempty"><p><b>Save a recipe first.</b> Then you can pick what to cook each day here.</p><button type="button" class="p" data-golib="1">Go to Recipes</button></div>';return}
  $('#days').innerHTML=weekDays().map((d,n)=>{const k=keys[n],ids=(extras.plan[k]||[]).filter(byId);
   return `<div class="day${n===0?' today':''}"><h3>${n===0?'Today':n===1?'Tomorrow':d.toLocaleDateString(undefined,{weekday:'long'})} <span class="status">${esc(d.toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</span></h3>
-  ${ids.length?`<ul class="planned">${ids.map(id=>`<li><div class="pl-top"><button type="button" class="open" data-open="${esc(id)}">${esc(byId(id).title)}</button><button type="button" class="x" data-unplan="${esc(k)}|${esc(id)}" aria-label="Remove ${esc(byId(id).title)}">×</button></div>${planTimes(k,byId(id))}</li>`).join('')}</ul>`:''}
+  ${ids.length?`<ul class="planned">${ids.map(id=>{const later=keys.slice(n+1),fwd=later.filter(x=>(extras.left[x]||[]).some(l=>l.id===id&&l.from===k));
+   return `<li><div class="pl-top"><button type="button" class="open" data-open="${esc(id)}">${esc(byId(id).title)}</button><button type="button" class="x" data-unplan="${esc(k)}|${esc(id)}" aria-label="Remove ${esc(byId(id).title)}">×</button></div>${planTimes(k,byId(id))}
+   ${fwd.length?`<p class="lo-note">🍱 Make extra: leftovers ${esc(fwd.map(onDay).join(' and '))}.</p>`:''}
+   ${later.length?`<select class="lo-pick" data-left="${esc(k)}|${esc(id)}" aria-label="Save leftovers of ${esc(byId(id).title)} for another day"><option value="">🍱 Leftovers for…</option>${later.filter(x=>!fwd.includes(x)).map(x=>`<option value="${x}">${esc(dayName(x))}</option>`).join('')}</select>`:''}</li>`}).join('')}</ul>`:''}
+  ${(extras.left[k]||[]).filter(l=>byId(l.id)).map(l=>`<div class="lo-day"><span>🍱 <b>Leftovers:</b> <button type="button" class="open" data-open="${esc(l.id)}">${esc(byId(l.id).title)}</button> <span class="status">from ${esc(dayName(l.from))}</span></span><button type="button" class="x" data-unleft="${esc(k)}|${esc(l.id)}" aria-label="Remove leftovers">×</button></div>`).join('')}
   ${rs.length?`<select data-day="${esc(k)}" aria-label="Add a recipe"><option value="">+ Add a recipe</option>${rs.map(r=>`<option value="${esc(r.id)}">${esc(r.title)}</option>`).join('')}</select>`:'<span class="status">Save a recipe first.</span>'}</div>`}).join('');
 }
-$('#days').addEventListener('change',e=>{if(e.target.dataset.when){extras.when[e.target.dataset.when]=e.target.value||'';saveExtras();drawPlan();return}const k=e.target.dataset.day;if(!k||!e.target.value)return;const l=extras.plan[k]=extras.plan[k]||[];if(!l.includes(e.target.value))l.push(e.target.value);saveExtras();drawPlan()});
+$('#days').addEventListener('change',e=>{extras.left=extras.left||{};if(e.target.dataset.left){const [from,id]=e.target.dataset.left.split('|'),to=e.target.value;if(!to)return;
+  const l=extras.left[to]=extras.left[to]||[];if(!l.some(x=>x.id===id&&x.from===from))l.push({id,from});saveExtras();drawPlan();
+  $('#planNote').textContent=`Leftovers of ${byId(id).title} added to ${dayName(to)}. Cook a double batch ${onDay(from)}; the shopping list will count it.`;return}if(e.target.dataset.when){extras.when[e.target.dataset.when]=e.target.value||'';saveExtras();drawPlan();return}const k=e.target.dataset.day;if(!k||!e.target.value)return;const l=extras.plan[k]=extras.plan[k]||[];if(!l.includes(e.target.value))l.push(e.target.value);saveExtras();drawPlan()});
 $('#days').addEventListener('click',e=>{
+ {const u=e.target.closest('[data-unleft]');if(u){extras.left=extras.left||{};const [k,id]=u.dataset.unleft.split('|');extras.left[k]=(extras.left[k]||[]).filter(x=>x.id!==id);if(!extras.left[k].length)delete extras.left[k];saveExtras();drawPlan();return}}
  const o=e.target.closest('[data-open]');if(o){open(o.dataset.open);return}
  const x=e.target.closest('[data-unplan]');if(!x)return;const [k,id]=x.dataset.unplan.split('|');extras.plan[k]=(extras.plan[k]||[]).filter(i=>i!==id);if(!extras.plan[k].length)delete extras.plan[k];delete extras.when[k+'|'+id];saveExtras();drawPlan()});
 $('#planShop').onclick=()=>{
  const ids=weekDays().map(dkey).flatMap(k=>extras.plan[k]||[]).filter(byId);
  if(!ids.length){$('#planNote').textContent='Nothing planned yet.';return}
  const count={};for(const id of ids)count[id]=(count[id]||0)+1;
+ /* each day of leftovers means cooking one more batch */
+ for(const k of weekDays().map(dkey))for(const l of (extras.left||{})[k]||[])if(count[l.id])count[l.id]++;
  let n=0;for(const id in count)n+=addToShop(byId(id),count[id]);
  $('#planNote').textContent=n?`Added ${n} item${n>1?'s':''} from ${ids.length} meal${ids.length>1?'s':''}.`:'Everything is already on your list.'};
 
@@ -1389,8 +1421,9 @@ function drawMatches(){
  const rs=all().filter(r=>!r.example).map(r=>{
   const need=r.ingredients.filter(i=>{const k=shopKey(i.item);return !BASICS.test(k)&&!SKIP.test(k)});
   const got=need.filter(i=>{const k=shopKey(i.item);return have.some(h=>k.includes(h)||h.includes(k))});
-  return {r,need,got,miss:need.filter(i=>!got.includes(i))}}).filter(m=>m.got.length).sort((a,b)=>a.miss.length-b.miss.length||b.got.length-a.got.length).slice(0,12);
- box.innerHTML=rs.length?rs.map(({r,need,got,miss})=>`<div class="match"><b>${esc(r.title)}</b><div class="bar" aria-hidden="true"><i style="width:${Math.round(got.length/Math.max(1,need.length)*100)}%"></i></div>
+  const soon=soonItems().filter(x=>{const h=shopKey(x.toLowerCase());return got.some(i=>{const k=shopKey(i.item);return k.includes(h)||h.includes(k)})});
+  return {r,need,got,soon,miss:need.filter(i=>!got.includes(i))}}).filter(m=>m.got.length).sort((a,b)=>b.soon.length-a.soon.length||a.miss.length-b.miss.length||b.got.length-a.got.length).slice(0,12);
+ box.innerHTML=rs.length?rs.map(({r,need,got,miss,soon})=>`<div class="match"><b>${esc(r.title)}</b>${soon.length?`<span class="usesoon">⏰ Uses up ${esc(soon.map(x=>x+' ('+useLabel(haveDates[x.toLowerCase()]).replace(/^use /,'')+')').join(', '))}</span>`:''}<div class="bar" aria-hidden="true"><i style="width:${Math.round(got.length/Math.max(1,need.length)*100)}%"></i></div>
   <span>${miss.length?`You have ${got.length} of ${need.length}. Still need: ${esc(miss.map(i=>i.item.split(',')[0]).join(', '))}`:'You have everything!'}</span>
   <div class="row"><button type="button" class="p" data-open="${esc(r.id)}">Open</button>${miss.length?`<button type="button" class="g" data-missing="${esc(r.id)}">Add missing to list</button>`:''}</div></div>`).join('')
   :'<p class="empty">None of your saved recipes use those. Try fewer or simpler words, like chicken, eggs, rice.</p>';
@@ -1399,15 +1432,25 @@ function drawMatches(){
 let haveList=(()=>{try{return JSON.parse(localStorage.getItem('recipebox.have')||'[]')}catch(e){return[]}})();
 const splitHave=t=>String(t).split(/,|\band\b|\n|;/).map(x=>x.trim()).filter(Boolean);
 const haveKeys=()=>[...haveList,...splitHave($('#have').value)].map(x=>shopKey(x.toLowerCase())).filter(Boolean);
-function saveHave(){try{localStorage.setItem('recipebox.have',JSON.stringify(haveList))}catch(e){}}
+function saveHave(){for(const k of Object.keys(haveDates))if(!haveList.some(x=>x.toLowerCase()===k))delete haveDates[k];try{localStorage.setItem('recipebox.have',JSON.stringify(haveList));localStorage.setItem('recipebox.haveDates',JSON.stringify(haveDates))}catch(e){}}
+/* "use by" dates on what you have */
+let haveDates=(()=>{try{return JSON.parse(localStorage.getItem('recipebox.haveDates')||'{}')}catch(e){return{}}})();
+const daysLeft=d=>{const a=new Date(dkey(new Date())+'T12:00:00'),b=new Date(d+'T12:00:00');return Math.round((b-a)/864e5)};
+const useLabel=d=>{const n=daysLeft(d);return n<0?'past its date':n===0?'use today':n===1?'use tomorrow':n<7?'use by '+new Date(d+'T12:00:00').toLocaleDateString(undefined,{weekday:'short'}):'use by '+new Date(d+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short'})};
+/* items to use within 3 days, soonest first */
+const soonItems=()=>haveList.filter(x=>haveDates[x.toLowerCase()]&&daysLeft(haveDates[x.toLowerCase()])<=3).sort((a,b)=>haveDates[a.toLowerCase()]<haveDates[b.toLowerCase()]?-1:1);
 function drawHave(){
- $('#haveChips').innerHTML=haveList.map((x,k)=>`<button type="button" data-unhave="${k}" aria-label="Remove ${esc(x)}">${esc(x)} ×</button>`).join('')+(haveList.length>1?'<button type="button" class="g" data-unhave="all">Clear all</button>':'');
+ $('#haveChips').innerHTML=haveList.map((x,k)=>{const d=haveDates[x.toLowerCase()],n=d!=null?daysLeft(d):null;
+  return `<span class="hchip${n!=null&&n<=1?' urgent':n!=null&&n<=3?' soon':''}">${esc(x)}<button type="button" class="hdate" data-hdate="${k}" aria-label="Set a use-by date for ${esc(x)}">${d?'⏰ '+esc(useLabel(d)):'📅 use by?'}</button><button type="button" class="hx" data-unhave="${k}" aria-label="Remove ${esc(x)}">×</button></span>`}).join('')+(haveList.length>1?'<button type="button" class="g" data-unhave="all">Clear all</button>':'');
  drawMatches();
 }
 $('#haveForm').addEventListener('submit',e=>{e.preventDefault();const add=splitHave($('#have').value);
  for(const x of add)if(!haveList.some(y=>shopKey(y.toLowerCase())===shopKey(x.toLowerCase())))haveList.push(x);
  $('#have').value='';saveHave();drawHave();$('#have').focus()});
-$('#haveChips').addEventListener('click',e=>{const b=e.target.closest('[data-unhave]');if(!b)return;
+$('#haveChips').addEventListener('click',e=>{
+ {const d=e.target.closest('[data-hdate]');if(d){const x=haveList[+d.dataset.hdate];if(!x)return;const inp=$('#haveDate');inp.dataset.k=x.toLowerCase();inp.value=haveDates[x.toLowerCase()]||dkey(new Date());
+  try{inp.showPicker()}catch(er){inp.classList.remove('vh');inp.focus()}return}}
+ const b=e.target.closest('[data-unhave]');if(!b)return;
  if(b.dataset.unhave==='all'){const was=haveList;haveList=[];offerUndo('Cleared what you have.',()=>{haveList=was;saveHave();drawHave()})}else haveList.splice(+b.dataset.unhave,1);
  saveHave();drawHave()});
 $('#matches').addEventListener('click',e=>{
