@@ -301,6 +301,14 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
 .kset .bigrow input{width:22px;height:22px}
 .oneat .shopul label{cursor:copy}.oneat .shopul li{background:var(--leaf);border-radius:10px;padding-left:8px;padding-right:8px;margin-bottom:4px}
 .shopul li.copied label::after{content:' ✓ copied';font-size:.8em;color:var(--basilInk);font-weight:600}
+.shopbar{position:sticky;top:0;z-index:4;background:var(--bg,light-dark(#fff,#0e1410));margin:0 -4px 14px;padding:10px 4px;border-bottom:1px solid var(--line);box-shadow:0 6px 10px -8px rgba(0,0,0,.25)}
+.shoptip{margin:0 0 8px;font-size:15px;line-height:1.35}
+.shopbtns{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.shopbtns{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:40px}
+.shopbtns.end{-webkit-mask-image:none;mask-image:none}
+.shopbtns::-webkit-scrollbar{display:none}
+.shopbtns button{flex:none;min-height:42px;padding:8px 14px;white-space:nowrap}
+#shopNote:not(:empty){display:block;margin-top:6px;font-size:14px}
 </style>
 </head>
 <body>
@@ -421,20 +429,23 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
    <div class="libhead">
     <div><h2>Shopping list</h2><span class="status" id="shopSub"></span></div>
    </div>
+   <div class="shopbar" id="shopBar">
+    <p class="shoptip">📋 Shopping in a store's app? Tap <b>Copy for store app</b>, then paste it there.</p>
+    <div class="shopbtns">
+     <button type="button" class="p" id="shopPlain">Copy for store app</button>
+     <button type="button" class="g" id="shopOne" aria-pressed="false">One at a time</button>
+     <button type="button" class="g" id="shopSend">Send the list</button>
+     <button type="button" class="g" id="shopCopy">Copy list</button>
+     <button type="button" class="g" id="shopClearDone">Remove ticked</button>
+     <button type="button" class="g" id="shopClearAll">Clear list</button>
+    </div>
+    <span class="status" id="shopNote" aria-live="polite"></span>
+   </div>
    <form class="row" id="shopForm">
     <input type="text" id="shopAdd" placeholder="Add an item, e.g. 2 lemons" aria-label="Add an item" style="flex:1;min-width:200px">
     <button class="p" type="submit">Add</button>
    </form>
    <div id="shopList"></div>
-   <div class="foot">
-    <button type="button" class="p" id="shopSend">Send the list</button>
-    <button type="button" class="g" id="shopCopy">Copy list</button>
-    <button type="button" class="g" id="shopPlain">Copy for store app</button>
-    <button type="button" class="g" id="shopOne" aria-pressed="false">One at a time</button>
-    <button type="button" class="g" id="shopClearDone">Remove ticked</button>
-    <button type="button" class="g" id="shopClearAll">Clear list</button>
-    <span class="status" id="shopNote" aria-live="polite"></span>
-   </div>
   </section>
 
   <section id="rec" class="hidden">
@@ -1305,6 +1316,9 @@ $('#shopSend').onclick=async()=>{
 const storeName=n=>String(n).replace(/\s*\(.*?\)/g,'').split(',')[0].replace(/^((fresh|large|small|medium|chopped|sliced|diced|minced|grated|shredded|softened|melted|prepared|store[- ]bought|ready[- ]made|homemade|good[- ]quality)\s+)+/i,'').trim();
 const copiedIds=new Set();let oneMode=false;
 const copyTxt=t=>navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject();
+/* the bar stays on top, so its message clears itself after a while */
+new MutationObserver(()=>{clearTimeout(window.__snT);if($('#shopNote').textContent&&!oneMode)window.__snT=setTimeout(()=>{if(!oneMode)$('#shopNote').textContent=''},7000)}).observe($('#shopNote'),{childList:true,characterData:true,subtree:true});
+$('#shopBar .shopbtns').addEventListener('scroll',e=>{const b=e.currentTarget;b.classList.toggle('end',b.scrollLeft+b.clientWidth>=b.scrollWidth-4)},{passive:true});
 $('#shopPlain').onclick=()=>{
  const names=[...new Set(AISLE_ORDER.flatMap(a=>extras.shop.filter(i=>!i.done&&(i.aisle||'Other')===a).map(i=>storeName(i.name))))].filter(Boolean);
  if(!names.length){$('#shopNote').textContent='Nothing left to copy.';return}
