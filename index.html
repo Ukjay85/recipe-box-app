@@ -737,7 +737,10 @@ $('#find').addEventListener('input',drawList);
 $('#tryEx').onclick=()=>{justSaved=false;open(EXAMPLE.id)};
 
 /* ---------- recipe card ---------- */
-function open(id){curId=id;editing=false;show('rec');drawRec();scrollTo(0,0)}
+function open(id){
+ /* opening a recipe starts with a clean ingredient list, unless it's mid-cook with a timer going */
+ if(!timers.some(t=>t.rid===id&&!t.ring&&!t.ready))delete ingMark[id];
+ curId=id;editing=false;show('rec');drawRec();scrollTo(0,0)}
 function show(v){
  view=v;{const ub=$('#undoBar');if(ub&&!/^Deleted /.test(ub.textContent))ub.classList.add('hidden')}for(const s of ['lib','rec','shop','plan','fridge'])$('#'+s).classList.toggle('hidden',v!==s);
  const tab=v==='rec'?'lib':v;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===tab?'page':'false'));
