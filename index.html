@@ -1147,7 +1147,7 @@ function boot(d){
 
 /* ---------- standalone: no Claude needed ---------- */
 /* The helper is a free Google Apps Script that holds the Gemini key. */
-const HELPER_URL='';
+const HELPER_URL='https://script.google.com/macros/s/AKfycbwDn1Ad6d_xhNvqLdCliZzC442kBJCRqT_4yKzaLca7kGOwCLX8TCiNnT0yUVyQMIbN/exec';
 const HELPER=(()=>{try{return localStorage.getItem('recipebox.helper')||''}catch(e){return''}})()||HELPER_URL;
 async function helper(body){
  if(!HELPER)throw{code:'no_helper',message:'The recipe helper isn\u2019t set up yet.'};
