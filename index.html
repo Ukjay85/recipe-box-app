@@ -895,8 +895,26 @@ function show(v){
  if(v==='plan')drawPlan();
  if(v==='fridge')drawHave();
  if(v==='lib'){drawRemind();drawKitchen()}
+ navPush({v,id:v==='rec'?curId:null});
  snap();
 }
+/* the phone's Back button moves between the app's own pages instead of leaving the app */
+let navRestoring=false,navSkip=false;
+function navKey(st){return st?st.v+'|'+(st.id||'')+'|'+(st.cook?1:0):''}
+function navPush(st){if(navRestoring)return;try{const h=history.state;if(h&&h.rb&&navKey(h)===navKey(st))return;
+ (h&&h.rb?history.pushState:history.replaceState).call(history,{rb:1,...st},'')}catch(e){}}
+try{if(!(history.state&&history.state.rb))history.replaceState({rb:1,v:'lib',id:null},'')}catch(e){}
+addEventListener('popstate',e=>{
+ if(navSkip){navSkip=false;return}
+ const st=e.state;if(!st||!st.rb)return;
+ navRestoring=true;
+ try{
+  if(!$('#cook').classList.contains('hidden'))exitCook();
+  if(st.v==='rec'&&st.id&&byId(st.id)){if(curId!==st.id||view!=='rec')open(st.id)}
+  else if(st.v==='rec')show('lib');
+  else if(view!==st.v)show(st.v);
+ }finally{navRestoring=false}
+});
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;justSaved=false;show(b.dataset.v);if(b.dataset.v==='lib')drawList();scrollTo(0,0)});
 function usesText(r,s){return (s.uses||[]).map(i=>r.ingredients[i]).filter(Boolean).map(i=>i.item.split(',')[0]).join(', ')}
 
@@ -1527,6 +1545,7 @@ function startCook(){
  const r=cur();if(!r)return;
  cookedThisTime=false;
  step=-1;$('#cook').classList.remove('hidden');$('#cTitle').textContent=r.title;
+ navPush({v:'rec',id:r.id,cook:1});
  {const v=$('#cVideo'),ok=VID.test(r.source||'');v.classList.toggle('hidden',!ok);if(ok)v.href=r.source}
  drawStep();
  micOn();                                     /* straight from the click */
@@ -1546,7 +1565,10 @@ function exitCook(done){
  if(done===true){timers.splice(0,timers.length);const r=cur();if(r)delete ingMark[r.id]}
  $('#cook').classList.add('hidden');wantMic=false;
  try{dict&&dict.stop()}catch(e){}
- hush();try{wake&&wake.release()}catch(e){}wake=null;step=-1;drawTimers();if(view==='rec')drawRec();snap();
+ hush();try{wake&&wake.release()}catch(e){}wake=null;step=-1;drawTimers();if(view==='rec')drawRec();
+ /* left with the Done or Exit button: drop the cook page from Back's history too */
+ try{if(!navRestoring&&history.state&&history.state.cook){navSkip=true;history.back()}}catch(e){}
+ snap();
 }
 $('#exitCook').onclick=()=>exitCook();
 $('#vtipOk').onclick=()=>{$('#vtipCard').classList.add('hidden');localStorage.setItem('recipebox.voiceTip','3')};
