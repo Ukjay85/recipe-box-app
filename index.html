@@ -1688,7 +1688,9 @@ const SERV=/\b(make it|make this|make enough) (for )?(\d+|one|two|three|four|fiv
 let firedAt=0;
 function hear(text,final,seg){
  const t=String(text||'').toLowerCase();
- if(t)$('#heard').textContent='Heard: "'+t.slice(-60)+'"';
+ /* "Heard:" shows what you said, not her own voice coming back through the mic */
+ const showHeard=x=>{$('#heard').textContent='Heard: "'+String(x).slice(-60)+'"'};
+ if(t&&!speaking&&Date.now()>=quietUntil&&!echo(t)&&!(Date.now()-saidEnd<4000&&wordsOf(t).every(w=>wordsOf(saidText).includes(w))))showHeard(t);
  const words=t.split(/\s+/).filter(Boolean);
  /* a new bit of speech starts fresh. Chrome on a computer doesn't always close off the last bit,
     which used to leave a second "stop" or "start" looking like the old one and get ignored */
@@ -1701,8 +1703,8 @@ function hear(text,final,seg){
  if(speaking||Date.now()<quietUntil){
   if(speaking&&tail){const h=CMDS.find(([re])=>re.test(tail));
    const ok=h&&(/^(hold|stop|slower|faster|normalspeed|back|repeat|next)$/.test(h[1])||(step<0&&h[1]==='start'));
-   const own=h&&wordsOf(tail.match(h[0])[0]).every(w=>wordsOf(saidParts[saidIdx]||saidText).includes(w));
-   if(ok&&!own){fired=true;firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
+   const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText)),own=h&&wordsOf(tail.match(h[0])[0]).every(w=>near.includes(w));
+   if(ok&&!own){showHeard(tail.match(h[0])[0]);fired=true;firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
   done();return}
  if(echo(final?t:tail)){done();return}
  /* serving changes, new timers and questions wait for the whole phrase */
