@@ -430,6 +430,7 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
   <div class="vpanel hidden" id="vPanel">
    <label for="vSel">Reading voice</label>
    <select id="vSel"></select>
+   <p class="status" id="vTip"></p>
    <label for="vRate">Speed</label>
    <input type="range" id="vRate" min="0.6" max="1.5" step="0.01" value="0.83">
    <button id="vTry" type="button" class="p">Try it</button>
@@ -1545,7 +1546,12 @@ let vpref=(()=>{try{return JSON.parse(localStorage.getItem(LSV))||{}}catch(e){re
 const CLAUDE_VOICES=[['buttery','Warm'],['rounded','Soft'],['airy','Light'],['glassy','Clear']];
 function phoneVoices(){
  if(!synth)return[];
- const score=v=>(/natural|neural|online|enhanced|premium|wavenet/i.test(v.name)?4:0)+(/google/i.test(v.name)?2:0)+(v.localService===false?1:0)+(/^en[-_](us|gb|au|ie|ca)/i.test(v.lang)?1:0);
+ /* the most natural-sounding voice wins: Edge's "Natural" voices, Apple's premium ones, Google's; robotic desktop voices lose */
+ const here=String(navigator.language||'en-US').toLowerCase().replace('_','-'),L=v=>String(v.lang).toLowerCase().replace('_','-');
+ const score=v=>(/natural|neural|enhanced|premium|wavenet|studio|journey/i.test(v.name)?8:0)+(/online/i.test(v.name)?3:0)+(/google/i.test(v.name)?4:0)
+  +(/\b(aria|jenny|ava|emma|michelle|andrew|brian|guy|libby|sonia|ryan|natasha|samantha|karen|daniel|moira|serena|zoe|evan|nathan)\b/i.test(v.name)?2:0)
+  +(L(v)===here?3:L(v).slice(0,2)===here.slice(0,2)?1:0)+(v.localService===false?1:0)+(/^en[-_](us|gb|au|ie|ca)/i.test(v.lang)?1:0)
+  -(/desktop|espeak|compact|eloquence|fred|albert|bad news|bells|boing|bubbles|cellos|whisper|zarvox|trinoids|jester|organ|superstar|wobble|junior|ralph|kathy|bahh/i.test(v.name)?10:0);
  return synth.getVoices().filter(v=>/^en/i.test(v.lang)).sort((a,b)=>score(b)-score(a));
 }
 function voiceId(){
@@ -1612,8 +1618,9 @@ function drawVoices(){
  const cur=voiceId();
  const ph=phoneVoices().slice(0,12);
  sel.innerHTML=(tts?`<optgroup label="Claude voices (most natural, listening pauses while it talks)">${CLAUDE_VOICES.map(([k,n])=>`<option value="claude:${k}">${n}</option>`).join('')}</optgroup>`:'')+
-  (ph.length?`<optgroup label="Phone voices (always listening)">${ph.map(v=>`<option value="${esc('phone:'+v.name)}">${esc(v.name.replace(/^(Google|Microsoft)\s*/,'').replace(/\(.*?\)/,'').trim()||v.name)} · ${esc(v.lang)}</option>`).join('')}</optgroup>`:'');
+  (ph.length?`<optgroup label="${ON_PC?'Computer':'Phone'} voices (always listening)">${ph.map((v,k)=>`<option value="${esc('phone:'+v.name)}">${esc(v.name.replace(/^(Google|Microsoft)\s*/,'').replace(/\(.*?\)/,'').replace(/\s+-\s+.*$/,'').trim()||v.name)}${/natural|neural|enhanced|premium/i.test(v.name)?' (natural)':''} · ${esc(v.lang)}${k===0?' · best':''}</option>`).join('')}</optgroup>`:'');
  sel.value=cur;$('#vRate').value=rate();
+ $('#vTip').innerHTML=/Android/i.test(navigator.userAgent)?'Want a nicer voice? On your phone open <b>Settings</b>, search <b>Text-to-speech</b>, tap the gear next to <b>Speech Services by Google</b>, then <b>Install voice data → English</b> and pick a voice. Restart Recipe box after.':/Edg\//.test(navigator.userAgent)||!ON_PC?'':'Tip: Microsoft Edge has very natural voices (Aria, Jenny, Ava) if you open Recipe box in Edge.';
 }
 if(synth&&'onvoiceschanged' in synth)synth.addEventListener('voiceschanged',drawVoices);
 $('#voiceBtn').onclick=()=>{const p=$('#vPanel');p.classList.toggle('hidden');if(!p.classList.contains('hidden'))drawVoices()};
