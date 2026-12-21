@@ -123,6 +123,7 @@ button.small{min-height:34px;padding:4px 12px;font-size:14px;margin-left:6px;ver
 .shopul input{width:24px;height:24px;accent-color:var(--basil);flex:none}
 .shopul label{flex:1}
 .shopul small{display:block;color:var(--soft);font-size:13px}
+.shopul small.buy{color:var(--basil)}
 .shopul li.got label{text-decoration:line-through;color:var(--soft)}
 .x{min-height:40px;min-width:40px;padding:0;background:transparent;color:var(--soft);font-size:22px}
 #shopForm{margin-bottom:14px}
@@ -368,7 +369,7 @@ ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;
   <div class="answer hidden" id="answer" aria-live="polite"></div>
   <div class="mic" id="mic"><span class="dot"></span><span id="micText">Microphone off</span><button id="micBtn" type="button" class="hidden">Listen</button></div>
   <div class="heard" id="heard"></div>
-  <p class="say">Say <b>start</b>, <b>done</b> or <b>continue</b>, <b>repeat</b>, <b>back</b>, or <b>ingredients</b>. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. Timers start on their own; say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause timer</b>, <b>reset timer</b> or <b>cancel timer</b>. Only one timer runs at a time.</p>
+  <p class="say">Say <b>start</b>, <b>done</b> or <b>continue</b>, <b>repeat</b>, <b>back</b>, or <b>ingredients</b>. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. Timers start on their own; say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Only one timer runs at a time.</p>
   <div class="cbtns">
    <button id="cBack" type="button">Back</button>
    <button id="cRep" type="button">Repeat</button>
@@ -479,7 +480,7 @@ function fmt(x,unit=''){
  let b=opts[0];for(const o of opts)if(Math.abs(f-o[0])<Math.abs(f-b[0]))b=o;
  const ww=w+(b[0]===1?1:0);return ww&&b[1]?ww+b[1]:ww?String(ww):b[1];
 }
-function scaleQty(q,f){if(f===1||!q)return q||'';return String(q).replace(new RegExp(NUMS,'g'),(m,n,off,str)=>fmt(num(m)*f,str.slice(off+m.length).trim()))}
+function scaleQty(q,f){if(f===1||!q)return q||'';return String(q).replace(new RegExp(NUMS,'g'),(m,n,off,str)=>fmt(num(m)*f,str.slice(off+m.length).trim())).replace(new RegExp('^'+NUMS+'\\s+(cup|tablespoon|teaspoon|stick|can|tin|clove|pound|ounce)\\b(?!s)','i'),(m,n,u)=>num(n)>1?n+' '+u+'s':m)}
 const WORDU=/^(tablespoon|teaspoon|cup|clove|pound|ounce|can|tin|stick|handful|egg|litre|liter|gram)s?$/i;
 function scaleText(t,f){if(f===1)return t;return String(t).replace(new RegExp(NUMS+'(\\s*)'+UNIT,'gi'),(m,n,sp,u)=>{
  const v=num(n)*f,w=fmt(v,u);
@@ -660,22 +661,89 @@ function addQty(a,b){
  if(pa&&pb&&pa[2].toLowerCase()===pb[2].toLowerCase()){const s=num(pa[1])+num(pb[1]);if(!isNaN(s))return fmt(s,pa[2])+(pa[2]?' '+pa[2]:'')}
  return a+' + '+b;
 }
-function addToShop(r){
+/* times: how many times this recipe should count (a meal planned twice counts twice) */
+function addToShop(r,times=1){
  let n=0;
  for(const i of r.ingredients){
   const key=shopKey(i.item);if(!key||SKIP.test(key))continue;
   const q=iq(r,i),have=extras.shop.find(x=>shopKey(x.name)===key&&!x.done);
-  if(have){if(have.from&&have.from.includes(r.title))continue;have.qty=addQty(have.qty,q);have.from=[...(have.from||[]),r.title];n++}
-  else{extras.shop.push({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:i.item.split(',')[0].trim(),qty:q,aisle:aisleOf(i.item),done:false,from:[r.title]});n++}
+  if(have){
+   const uses=have.uses||(have.uses=Object.fromEntries((have.from||[]).map(t=>[t,1])));
+   const more=times-(uses[r.title]||0);if(more<=0)continue;
+   have.qty=addQty(have.qty,scaleQty(q,more));uses[r.title]=times;if(!(have.from||[]).includes(r.title))have.from=[...(have.from||[]),r.title];n++}
+  else{extras.shop.push({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:i.item.split(',')[0].trim(),qty:scaleQty(q,times),aisle:aisleOf(i.item),done:false,from:[r.title],uses:{[r.title]:times}});n++}
  }
  if(n)saveExtras();return n;
+}
+/* what the shop sells it in. grams (or ml for liquids) per cup, then the usual US packages */
+const PKG=[
+ [/\b(self[- ]raising |self[- ]rising |all[- ]purpose |plain |bread |cake |wholemeal |whole wheat )?flour\b/,125,'g',[[907,'2 lb bag'],[2268,'5 lb bag']]],
+ [/\b(icing|powdered|confectioners'?) sugar\b/,120,'g',[[907,'2 lb bag']]],
+ [/\b(light |dark )?brown sugar\b/,220,'g',[[454,'1 lb box'],[907,'2 lb bag']]],
+ [/\b(caster |granulated |white )?sugar\b/,200,'g',[[907,'2 lb bag'],[1814,'4 lb bag']]],
+ [/\bbuttermilk\b/,237,'ml',[[946,'quart']]],
+ [/\b(heavy |double |whipping |single )cream\b/,237,'ml',[[237,'half pint'],[473,'pint'],[946,'quart']]],
+ [/\bsour cream\b/,242,'g',[[227,'8 oz tub'],[454,'16 oz tub']]],
+ [/\bcream cheese\b/,232,'g',[[227,'8 oz block']]],
+ [/\b(greek )?yogh?urt\b/,245,'g',[[150,'5.3 oz cup'],[907,'32 oz tub']]],
+ [/\b(whole |semi[- ]skimmed |skimmed |skim |2% )?milk\b(?! chocolate)/,237,'ml',[[473,'pint'],[946,'quart'],[1893,'half gallon'],[3785,'gallon']]],
+ [/\b(chicken|beef|vegetable|veg|bone) (stock|broth)\b|\b(stock|broth)\b/,237,'ml',[[411,'14.5 oz can'],[946,'32 oz carton']]],
+ [/\b(olive|vegetable|canola|sunflower|rapeseed|coconut) oil\b|^oil$/,237,'ml',[[473,'16 oz bottle'],[1419,'48 oz bottle']]],
+ [/\bcoconut milk\b/,237,'ml',[[400,'13.5 oz can']]],
+ [/\bhoney\b/,340,'g',[[340,'12 oz bottle'],[680,'24 oz bottle']]],
+ [/\bmaple syrup\b/,237,'ml',[[355,'12 oz bottle']]],
+ [/\b(long[- ]grain |basmati |jasmine |white |brown |arborio )?rice\b/,185,'g',[[907,'2 lb bag']]],
+ [/\b(rolled |porridge |old[- ]fashioned |quick )?oats\b/,90,'g',[[510,'18 oz canister'],[1190,'42 oz canister']]],
+ [/\bcocoa\b/,85,'g',[[227,'8 oz tin']]],
+ [/\bchocolate chips\b/,170,'g',[[340,'12 oz bag']]],
+ [/\b(shredded|grated) (cheddar|mozzarella|cheese)\b|\b(cheddar|mozzarella)\b/,113,'g',[[227,'8 oz bag']]],
+ [/\bparmesan\b/,100,'g',[[142,'5 oz tub']]],
+ [/\b(walnuts|pecans|almonds)\b/,120,'g',[[227,'8 oz bag']]],
+ [/\bpeanut butter\b/,258,'g',[[454,'16 oz jar']]],
+ [/\b(cornstarch|cornflour)\b/,128,'g',[[454,'16 oz box']]],
+ [/\bvanilla( extract)?\b/,237,'ml',[[59,'2 oz bottle']]],
+ [/\b(spaghetti|pasta|penne|macaroni|fusilli|linguine|noodles)\b/,100,'g',[[454,'1 lb box']]],
+ [/\bbreadcrumbs|panko\b/,110,'g',[[227,'8 oz canister']]],
+];
+const UCUP={cup:1,cups:1,tbsp:1/16,tablespoon:1/16,tablespoons:1/16,tsp:1/48,teaspoon:1/48,teaspoons:1/48};
+const ozlb=g=>{const oz=g/28.35;return oz<16?fmt(oz)+' oz':fmt(oz/16)+' lb'};
+const flq=ml=>{const o=ml/29.57;return o>=64?fmt(ml/946)+' quarts':fmt(Math.max(.5,o))+' fl oz'};
+const NW=['','one','two','three','four','five','six'];
+function amountOf(qty,dens,kind){
+ /* add up every part, e.g. "2 cups + 250 g"; any part we can't read means no hint */
+ let tot=0;
+ for(const part of String(qty).split('+')){
+  const m=part.trim().toLowerCase().match(new RegExp('^'+NUMS+'(?:\\s*-\\s*'+NUMS+')?\\s*([a-z]+)?'));if(!m)return 0;
+  const v=num(m[2]||m[1]),u=(m[3]||'').replace(/\.$/,'');
+  if(UCUP[u]!=null)tot+=v*UCUP[u]*dens;
+  else if(/^(g|grams?)$/.test(u))tot+=v;else if(u==='kg')tot+=v*1000;
+  else if(u==='ml')tot+=v;else if(/^(l|litres?|liters?)$/.test(u))tot+=v*1000;
+  else if(/^(oz|ounces?)$/.test(u))tot+=v*(kind==='ml'?29.57:28.35);
+  else if(/^(lbs?|pounds?)$/.test(u))tot+=v*454;
+  else if(/^(pints?)$/.test(u))tot+=v*473;else if(/^(quarts?)$/.test(u))tot+=v*946;
+  else return 0;
+ }
+ return tot;
+}
+function buyHint(name,qty){
+ const n=String(name).toLowerCase();if(!qty)return'';
+ if(/\beggs?\b/.test(n)&&!/\b(noodle|plant)/.test(n)){const m=String(qty).match(new RegExp('^'+NUMS));const v=m?num(m[1]):0;if(!v||/[a-z]/i.test(String(qty).replace(/eggs?|large|medium|small|whole/gi,'')))return'';const d=Math.ceil(v/12);return v<=6?'a half dozen will do':d===1?'1 dozen':d+' dozen'}
+ if(/\bbutter\b/.test(n)&&!/\b(peanut|nut|almond|apple)\b/.test(n)){
+  let g=0;for(const part of String(qty).split('+')){const m=part.trim().toLowerCase().match(new RegExp('^'+NUMS+'\\s*([a-z]+)?'));if(!m)return'';const v=num(m[1]),u=m[2]||'';
+   if(/^sticks?$/.test(u))g+=v*113;else if(UCUP[u]!=null)g+=v*UCUP[u]*227;else if(/^(g|grams?)$/.test(u))g+=v;else if(/^(oz|ounces?)$/.test(u))g+=v*28.35;else if(/^(lbs?|pounds?)$/.test(u))g+=v*454;else return''}
+  const st=g/113,packs=Math.ceil(g/454-1e-6);return `${fmt(st)} stick${st>1.01?'s':''}, so ${NW[packs]||packs} 1 lb pack${packs>1?'s':''} (4 sticks each)`}
+ const row=PKG.find(([re])=>re.test(n));if(!row||!row[3])return'';
+ const [,dens,kind,packs]=row,amt=amountOf(qty,dens,kind);if(!amt)return'';
+ const fit=packs.find(([s])=>amt<=s*1.02),big=packs[packs.length-1];
+ const k=Math.ceil(amt/big[0]-.02),buy=fit?'one '+fit[1]:(NW[k]||k)+' '+big[1]+'s';
+ return `about ${kind==='ml'?flq(amt):ozlb(amt)}, so ${buy}`;
 }
 function drawShopCount(){const n=extras.shop.filter(i=>!i.done).length;$('#shopCount').textContent=n||''}
 function drawShop(){
  const items=extras.shop,left=items.filter(i=>!i.done).length;
  $('#shopSub').textContent=items.length?`${left} to get${items.length-left?`, ${items.length-left} ticked`:''}`:'';
  $('#shopList').innerHTML=items.length?AISLE_ORDER.map(a=>[a,items.filter(i=>(i.aisle||'Other')===a)]).filter(g=>g[1].length).map(([a,is])=>
-  `<h3 class="letter">${esc(a)}</h3><ul class="shopul">${is.map(i=>`<li class="${i.done?'got':''}"><input type="checkbox" id="s_${esc(i.id)}" data-sid="${esc(i.id)}"${i.done?' checked':''}><label for="s_${esc(i.id)}">${i.qty?`<b>${esc(i.qty)}</b> `:''}${esc(i.name)}${i.from&&i.from.length?`<small>For ${esc(i.from.join(', '))}</small>`:''}</label><button type="button" class="x" data-del="${esc(i.id)}" aria-label="Remove ${esc(i.name)}">×</button></li>`).join('')}</ul>`).join('')
+  `<h3 class="letter">${esc(a)}</h3><ul class="shopul">${is.map(i=>`<li class="${i.done?'got':''}"><input type="checkbox" id="s_${esc(i.id)}" data-sid="${esc(i.id)}"${i.done?' checked':''}><label for="s_${esc(i.id)}">${i.qty?`<b>${esc(i.qty)}</b> `:''}${esc(i.name)}${(h=>h?`<small class="buy">${esc(h)}</small>`:'')(buyHint(i.name,i.qty))}${i.from&&i.from.length?`<small>For ${esc(i.from.map(t=>t+(i.uses&&i.uses[t]>1?' \u00d7'+i.uses[t]:'')).join(', '))}</small>`:''}</label><button type="button" class="x" data-del="${esc(i.id)}" aria-label="Remove ${esc(i.name)}">×</button></li>`).join('')}</ul>`).join('')
   :'<p class="empty">Your list is empty. Open a recipe and tap Add to shopping list, or type an item above.</p>';
  drawShopCount();
 }
@@ -712,7 +780,8 @@ $('#days').addEventListener('click',e=>{
 $('#planShop').onclick=()=>{
  const ids=weekDays().map(dkey).flatMap(k=>extras.plan[k]||[]).filter(byId);
  if(!ids.length){$('#planNote').textContent='Nothing planned yet.';return}
- let n=0;for(const id of ids)n+=addToShop(byId(id));
+ const count={};for(const id of ids)count[id]=(count[id]||0)+1;
+ let n=0;for(const id in count)n+=addToShop(byId(id),count[id]);
  $('#planNote').textContent=n?`Added ${n} item${n>1?'s':''} from ${ids.length} meal${ids.length>1?'s':''}.`:'Everything is already on your list.'};
 
 /* ---------- what can I make: matched on this phone, no internet needed ---------- */
@@ -741,7 +810,7 @@ $('#matches').addEventListener('click',e=>{
 $('#shopClearAll').onclick=e=>{const b=e.currentTarget;if(!extras.shop.length)return;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to clear';b.classList.replace('g','p');return}
  delete b.dataset.sure;b.textContent='Clear list';b.classList.replace('p','g');extras.shop=[];saveExtras();drawShop();$('#shopNote').textContent='List cleared.'};
 $('#shopCopy').onclick=()=>{
- const text=AISLE_ORDER.map(a=>[a,extras.shop.filter(i=>!i.done&&(i.aisle||'Other')===a)]).filter(g=>g[1].length).map(([a,is])=>a+'\n'+is.map(i=>'- '+(i.qty?i.qty+' ':'')+i.name).join('\n')).join('\n\n');
+ const text=AISLE_ORDER.map(a=>[a,extras.shop.filter(i=>!i.done&&(i.aisle||'Other')===a)]).filter(g=>g[1].length).map(([a,is])=>a+'\n'+is.map(i=>{const h=buyHint(i.name,i.qty);return '- '+(i.qty?i.qty+' ':'')+i.name+(h?' ('+h+')':'')}).join('\n')).join('\n\n');
  if(!text){$('#shopNote').textContent='Nothing left to copy.';return}
  try{navigator.clipboard.writeText(text).then(()=>$('#shopNote').textContent='Copied. Paste it into a message or note.',()=>$('#shopNote').textContent='Couldn\u2019t copy here.')}catch(x){$('#shopNote').textContent='Couldn\u2019t copy here.'}
 };
@@ -927,7 +996,7 @@ function go(d){
  let extra='';
  /* reaching the end counts as having made it (once per cooking session) */
  if(step>=r.steps.length&&!r.example&&!cookedThisTime){cookedThisTime=true;const x=recipes.find(y=>y.id===r.id);if(x)put({...x,cooked:[...(x.cooked||[]),Date.now()].slice(-50)})}
- if(d>0&&step<r.steps.length){const m=stepMinutes(r.steps[step]);if(m&&addTimer(step,m))extra=` I've started the ${timerName(r.steps[step],step).toLowerCase()} timer for ${mins(m)}. Say pause timer if you're not ready.`}
+ if(d>0&&step<r.steps.length){const m=stepMinutes(r.steps[step]);if(m&&addTimer(step,m))extra=` I've started the ${timerName(r.steps[step],step).toLowerCase()} timer for ${mins(m)}.`}
  drawStep();say(spokenStep()+extra);snap();
 }
 $('#cNext').onclick=()=>go(1);
@@ -1019,26 +1088,31 @@ function voiceId(){
 }
 const rate=()=>vpref.rate||.92;
 let pending=0;
-function hush(){try{synth&&synth.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}pending=0;speaking=false}
+function hush(){if(speaking)saidEnd=Date.now();try{synth&&synth.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}pending=0;speaking=false}
+/* what she last said, so the mic doesn't take her own words as commands */
+let saidText='',saidEnd=0,held=null,saidParts=[],saidIdx=0;
+const wordsOf=t=>String(t).toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(Boolean);
+function echo(t){if(!speaking&&Date.now()-saidEnd>4000)return false;const said=new Set(wordsOf(saidText)),w=wordsOf(t);return w.length>0&&w.filter(x=>said.has(x)).length/w.length>=.6}
 function say(text){
- hush();
+ hush();saidText=String(text);saidParts=[saidText];saidIdx=0;
  const id=voiceId();
  if(id.startsWith('claude:')&&tts){
   const back=wantMic&&dict;
   speaking=true;
   Promise.resolve(back?dict.stop():0).catch(()=>{}).then(()=>tts.speak(text,{voice:id.slice(7),rate:rate()})).catch(()=>{})
-   .then(()=>{speaking=false;quietUntil=Date.now()+900;if(back&&!$('#cook').classList.contains('hidden'))micOn()});
+   .then(()=>{speaking=false;saidEnd=Date.now();quietUntil=Date.now()+900;if(back&&!$('#cook').classList.contains('hidden'))micOn()});
   return;
  }
  if(!synth||!window.SpeechSynthesisUtterance)return;
  const v=phoneVoices().find(v=>'phone:'+v.name===id);
  /* one sentence at a time gives natural little pauses */
- const parts=String(text).match(/[^.!?]+[.!?]*/g)||[text];
- pending=parts.length;speaking=true;
- for(const p of parts){
+ const parts=(String(text).match(/[^.!?]+[.!?]*/g)||[text]).filter(p=>p.trim());
+ pending=parts.length;speaking=true;saidParts=parts;saidIdx=0;
+ for(const [k,p] of parts.entries()){
   const u=new SpeechSynthesisUtterance(p.trim());u.rate=rate();u.pitch=1;
   if(v){u.voice=v;u.lang=v.lang}
-  u.onend=u.onerror=()=>{if(--pending<=0){pending=0;speaking=false;quietUntil=Date.now()+900}};
+  u.onstart=()=>{saidIdx=k};
+  u.onend=u.onerror=()=>{if(--pending<=0){pending=0;speaking=false;saidEnd=Date.now();quietUntil=Date.now()+900}};
   synth.speak(u);
  }
 }
@@ -1068,7 +1142,7 @@ function micOn(){
  });
 }
 $('#micBtn').onclick=micOn;
-const CMDS=[[/\b(cancel|stop|skip|end) (the )?(timer|alarm)\b/,'tcancel'],[/\bpause (the )?timer\b/,'tpause'],[/\b(reset|restart|start over)( the)? (timer|alarm)\b|\b(timer|alarm) (reset|restart|start over)\b/,'treset'],[/\b(timer|alarm)\b/,'timer'],[/\b(start|begin|go)\b/,'start'],[/\b(done|continue|next|finished|ok next)\b/,'next'],[/\b(repeat|again|say that again)\b/,'repeat'],[/\b(back|previous|go back)\b/,'back'],[/\b(ingredients)\b/,'ing'],[/\b(stop|quiet|pause)\b/,'stop']];
+const CMDS=[[/\b(cancel|stop|skip|end) (the )?(timer|alarm)\b/,'tcancel'],[/\b(pause|wait|hold on|hang on)\b/,'hold'],[/\b(reset|restart|start over)( the)? (timer|alarm)\b|\b(timer|alarm) (reset|restart|start over)\b/,'treset'],[/\b(timer|alarm)\b/,'timer'],[/\b(start|begin|go)\b/,'start'],[/\b(done|continue|next|finished|ok next|resume|carry on|keep going)\b/,'next'],[/\b(repeat|again|say that again)\b/,'repeat'],[/\b(back|previous|go back)\b/,'back'],[/\b(ingredients)\b/,'ing'],[/\b(stop|quiet)\b/,'stop']];
 let lastHeard='',asking=null;
 const QWORD=/^(how|what|what's|whats|when|where|which|why|who|can|could|should|shall|do|does|did|is|are|will|would|may|hey claude|question)\b/;
 /* questions while cooking: answered from this recipe, short enough to hear */
@@ -1112,13 +1186,17 @@ const SERV=/\b(make it|make this|make enough) (for )?(\d+|one|two|three|four|fiv
 function hear(text,final){
  const t=String(text||'').toLowerCase();
  if(t)$('#heard').textContent='Heard: "'+t.slice(-60)+'"';
- if(speaking||Date.now()<quietUntil){if(final)fired=false;return}
+ const tail=t.split(/\s+/).slice(-4).join(' ');
+ /* while she talks, only "pause" / "stop" get through, and only if she isn't saying that word herself */
+ if(speaking||Date.now()<quietUntil){
+  if(!fired&&speaking){const h=CMDS.find(([re])=>re.test(tail));if(h&&(h[1]==='hold'||h[1]==='stop')&&!echo(tail.match(h[0])[0])){fired=true;run(h[1])}}
+  if(final)fired=false;return}
+ if(echo(final?t:tail)){if(final)fired=false;return}
  /* serving changes, new timers and questions wait for the whole phrase */
  if(SERV.test(t)){if(final){lastHeard=t;if(!fired)run('serv');fired=false}return}
  if(XTIMER.test(t)){if(final){if(!fired&&!$('#cook').classList.contains('hidden'))extraTimer(t);fired=false}return}
  if(QWORD.test(t.trim())){if(final){if(!fired&&!$('#cook').classList.contains('hidden'))ask(t);fired=false}return}
  if(!fired){
-  const tail=t.split(/\s+/).slice(-4).join(' ');
   const hit=CMDS.find(([re])=>re.test(tail));
   if(hit){fired=true;run(hit[1])}
  }
@@ -1126,8 +1204,12 @@ function hear(text,final){
 }
 function run(c){
  const r=cur();if(!r||$('#cook').classList.contains('hidden'))return;
+ if(c==='hold'&&held){hush();say('Okay, I\u2019ll wait.');return}
+ if(c==='hold'){const was=speaking;hush();const t=timers.find(t=>!t.ring&&!t.paused);if(t)tTap(t.id,'p');held={tid:t&&t.id,rest:was?saidParts.slice(saidIdx).filter(x=>!/^\s*I've started the/.test(x)).join(' ').trim():''};say(t?'Okay, I\u2019ve stopped the timer too. I\u2019ll wait.':'Okay, I\u2019ll wait.');$('#heard').textContent='Paused. Say continue when you\u2019re ready.';return}
+ if(held&&(c==='next'||c==='start')){const h=held;held=null;const t=h.tid&&timers.find(x=>x.id===h.tid&&x.paused);if(t)tTap(t.id,'p');if(step<0)go(1);else say((t?`Okay, the timer is running again with ${clock(t.left)} to go. `:'Okay. ')+h.rest);return}
+ held=null;
  if(c==='start'){if(step<0)go(1);return}
- if(c==='next'){if(step<0)go(1);else go(1);return}
+ if(c==='next'){go(1);return}
  if(c==='repeat'){if(step<0)go(1);else say(spokenStep());return}
  if(c==='back'){if(step>0)go(-1);return}
  if(c==='ing'){say('You will need '+r.ingredients.map(i=>(i.qty?iq(r,i)+' ':'')+i.item.split(',')[0]).join(', ')+'.');return}
