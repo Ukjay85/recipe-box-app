@@ -452,7 +452,7 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
   <div class="answer hidden" id="answer" aria-live="polite"></div>
   <div class="mic" id="mic"><span class="dot"></span><span id="micText">Microphone off</span><button id="micBtn" type="button" class="hidden">Listen</button></div>
   <div class="heard" id="heard"></div>
-  <details class="say"><summary>Voice commands</summary><p>Say <b>start</b>, <b>done</b> or <b>continue</b>, <b>repeat</b>, <b>back</b>, or <b>ingredients</b>. Say <b>talk slower</b>, <b>talk faster</b> or <b>normal speed</b> to change how fast she reads. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. On oven and stove steps a timer gets ready by itself; say <b>start</b> once the pan is in. Say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Several timers can run at once; say <b>"cancel the rice timer"</b> to stop one by name.</p></details>
+  <details class="say"><summary>Voice commands</summary><p>Say <b>start</b> (or go, ready), <b>next</b> (or done, continue, move on), <b>back</b> (or previous), <b>repeat</b> (or say that again, pardon), <b>pause</b> (or wait, hold on, one sec), <b>stop</b> (or quiet, that's enough), or <b>ingredients</b>. Say <b>talk slower</b>, <b>talk faster</b> or <b>normal speed</b> to change how fast she reads. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. On oven and stove steps a timer gets ready by itself; say <b>start</b> once the pan is in. Say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Several timers can run at once; say <b>"cancel the rice timer"</b> to stop one by name.</p></details>
   <div class="cbtns">
    <button id="cBack" type="button">Back</button>
    <button id="cRep" type="button">Repeat</button>
@@ -467,11 +467,11 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
 const $=s=>document.querySelector(s);
 /* on a computer, the words say "computer" instead of "phone" (Save to computer, Open from computer, kept on this computer) */
 const ON_PC=!/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i.test(navigator.userAgent)&&!(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))&&!(matchMedia('(pointer:coarse)').matches&&screen.width<900);
-if(ON_PC){
- const PH=/\b(this|your|to|from|a new|the) phone('s)?\b/gi,fix=n=>{if(n.nodeType===3){if(/phone/i.test(n.nodeValue)&&!(n.parentNode&&/^(TEXTAREA|SCRIPT|STYLE)$/.test(n.parentNode.nodeName)))n.nodeValue=n.nodeValue.replace(PH,(m,w,s)=>(w)+' computer'+(s||''))}else if(n.nodeType===1&&!/^(TEXTAREA|SCRIPT|STYLE|INPUT)$/.test(n.nodeName))n.childNodes.forEach(fix)};
- const go_=()=>{fix(document.body);new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData')fix(m.target);else m.addedNodes.forEach(fix)}}).observe(document.body,{subtree:true,childList:true,characterData:true})};
- document.body?go_():document.addEventListener('DOMContentLoaded',go_);
-}
+const DEV=ON_PC?'computer':'phone';
+/* fixed page text: changed once at start, nothing watching afterwards */
+function devWords(){if(!ON_PC)return;const PH=/\b(this|your|to|from|a new) phone('s)?\b/gi;
+ for(const el of document.querySelectorAll('#saveNote,#kitchen>p.status,.files h3,.files p.status,#saveAll,label[for=openFile]'))
+  for(const n of el.childNodes)if(n.nodeType===3&&/phone/i.test(n.nodeValue))n.nodeValue=n.nodeValue.replace(PH,(m,w,x)=>w+' computer'+(x||''))}
 try{if(localStorage.getItem('recipebox.big')==='1')document.documentElement.classList.add('big')}catch(e){}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -815,7 +815,7 @@ function drawRec(){
  $('#editBtn').classList.toggle('hidden',!!r.example);
  if(editing){drawEdit(r);return}
  $('#recBody').innerHTML=`
-  ${r.example?'<span class="tag">Example recipe</span>':''}${justSaved?`<span class="saved">✓ Saved to your recipes${col?'':' on this phone'}</span>`:''}
+  ${r.example?'<span class="tag">Example recipe</span>':''}${justSaved?`<span class="saved">✓ Saved to your recipes${col?'':' on this '+DEV}</span>`:''}
   <div class="rhead">${okImg(r.img)?pic(r):''}<h2 class="rtitle">${esc(r.title)}</h2></div>
   <div class="meta"><span class="serv"><button type="button" id="sMinus" aria-label="Fewer servings">−</button><span>${servLabel(r)}</span><button type="button" id="sPlus" aria-label="More servings">+</button></span><label class="servset">or type <input id="sNum" type="number" inputmode="decimal" min="0.5" step="any" aria-label="${parseFloat(r.servings)?'How many servings':'How many times the amounts'}" placeholder="${parseFloat(r.servings)?esc(fmt(parseFloat(r.servings)*fac(r))):'2'}">${parseFloat(r.servings)?'':'×'}</label>${r.time?`<span>Time <b>${esc(r.time)}</b></span>`:''}<span><b>${r.ingredients.length}</b> ingredients</span><span><b>${r.steps.length}</b> steps</span></div>${fac(r)>1.01?'<p class="status hint batch">Bigger batch? Cook it in extra trays or pans for the same time. If it all goes in one bigger dish, it may need longer, so check it\u2019s done before you take it out.</p>':fac(r)<.99?'<p class="status hint batch">Smaller batch? It may be ready a little sooner, so start checking a few minutes early.</p>':''}
   <div class="row" style="margin-top:12px"><span class="status">Units</span><div class="seg small" role="group" aria-label="Units">${[['orig','As written'],['metric','Metric'],['us','US']].map(([k,n])=>`<button type="button" data-u="${k}" aria-selected="${units===k}">${n}</button>`).join('')}</div></div>
@@ -839,7 +839,7 @@ function drawRec(){
    <div class="row"><span>${c.length?`Last made <b>${esc(ago(c[c.length-1]))}</b> · made ${c.length} time${c.length>1?'s':''}`:'Not made yet'}</span><button type="button" class="g" id="madeBtn">I made this today</button></div>
    <label for="notes"><b>Your notes</b></label><textarea id="notes" placeholder="e.g. less sugar next time, kids loved it">${esc(r.notes||'')}</textarea>
    <span class="status" id="notesNote" aria-live="polite"></span></div>`})()}
-  ${r.example?'':`<div class="foot"><button class="g needsDl${downloads?'':' hidden'}" id="saveOne" type="button">Save to phone</button><button class="g" id="delBtn" type="button">Delete recipe</button><span class="status" id="delNote"></span></div>`}`;
+  ${r.example?'':`<div class="foot"><button class="g needsDl${downloads?'':' hidden'}" id="saveOne" type="button">Save to ${DEV}</button><button class="g" id="delBtn" type="button">Delete recipe</button><span class="status" id="delNote"></span></div>`}`;
  $('#cookBtn').onclick=startCook;
  $('#recBody').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{units=b.dataset.u;try{localStorage.setItem('recipebox.units',units)}catch(e){}drawRec()});
  $('#recBody .ing').addEventListener('click',e=>{const b=e.target.closest('[data-swap]');if(b)swap(r,+b.dataset.swap)});
@@ -903,7 +903,7 @@ const saveGone=()=>{try{localStorage.setItem(LSG,JSON.stringify(gone))}catch(e){
 const clean=r=>{const c={...r};delete c.local;delete c.example;return c};
 function backup(r){
  if(!col)return;
- col.doc(r.id).set(clean(r)).catch(e=>{$('#saveNote').textContent=e&&e.code==='quota_exceeded'?'Saved on this phone. Your account backup is full.':'Saved on this phone. The account backup will catch up next time.'});
+ col.doc(r.id).set(clean(r)).catch(e=>{$('#saveNote').textContent=e&&e.code==='quota_exceeded'?`Saved on this ${DEV}. Your account backup is full.`:`Saved on this ${DEV}. The account backup will catch up next time.`});
 }
 async function put(r){
  r=clean({...r,updated:Date.now()});
@@ -1160,7 +1160,7 @@ function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 async function saveFile(list,name,noteEl){
  const show=t=>{if(noteEl)noteEl.textContent=t};
  if(!downloads){show('Saving files is not available here. Open Recipe box in Chrome.');return}
- try{await downloads.save({filename:name+'.html',data:fileHTML(list,name)});show(list.length>1?`Saved ${list.length} recipes to your phone's Downloads folder.`:'Saved to your phone\u2019s Downloads folder.')}
+ try{await downloads.save({filename:name+'.html',data:fileHTML(list,name)});show(list.length>1?`Saved ${list.length} recipes to your ${DEV}'s Downloads folder.`:'Saved to your '+DEV+'\u2019s Downloads folder.')}
  catch(e){show(e&&e.code==='declined'?'Not saved.':e&&e.code==='host_unavailable'?'This app can\u2019t save files. Open Recipe box in Chrome to save.':e&&e.code==='rate_limited'?'One moment, then try again.':'Couldn\u2019t save the file.')}
 }
 function readRecipes(text){
@@ -1337,7 +1337,7 @@ function startCook(){
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}
  const pl=prepList(r);
  $('#answer').classList.add('hidden');
- say((pl.length?'Before you start: '+pl.map(x=>x.replace(/[.!]+$/,'')).join('. ')+'. ':'')+'Ready when you are. Say start to hear step one.');
+ say((pl.length?'Before you begin: '+pl.map(x=>x.replace(/[.!]+$/,'')).join('. ')+'. ':'')+'Ready when you are. Say start to hear step one.');
  snap();
 }
 function exitCook(done){
@@ -1551,9 +1551,9 @@ function voiceId(){
 }
 const rate=()=>vpref.rate||.92;
 let pending=0;
-function hush(){if(speaking)saidEnd=Date.now();try{synth&&synth.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}pending=0;speaking=false}
+function hush(){hushGen++;if(speaking)saidEnd=Date.now();try{synth&&synth.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}pending=0;speaking=false}
 /* what she last said, so the mic doesn't take her own words as commands */
-let saidText='',saidEnd=0,held=null,saidParts=[],saidIdx=0;
+let hushGen=0,saidText='',saidEnd=0,held=null,saidParts=[],saidIdx=0;
 const wordsOf=t=>String(t).toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(Boolean);
 /* after she stops, a single word is the cook talking; a run of her own words is the mic catching up */
 function echo(t,strict){if(!speaking&&Date.now()-saidEnd>4000)return false;
@@ -1594,12 +1594,12 @@ function say(text){
  const v=phoneVoices().find(v=>'phone:'+v.name===id);
  /* one sentence at a time gives natural little pauses */
  const parts=(String(text).match(/[^.!?]+[.!?]*/g)||[text]).filter(p=>p.trim());
- pending=parts.length;speaking=true;saidParts=parts;saidIdx=0;
+ pending=parts.length;speaking=true;saidParts=parts;saidIdx=0;const gen=hushGen;
  for(const [k,p] of parts.entries()){
   const u=new SpeechSynthesisUtterance(p.trim());u.rate=rate();u.pitch=1;
   if(v){u.voice=v;u.lang=v.lang}
   u.onstart=()=>{saidIdx=k};
-  u.onend=u.onerror=()=>{if(--pending<=0){pending=0;speaking=false;saidEnd=Date.now();quietUntil=Date.now()+900}};
+  u.onend=u.onerror=()=>{if(gen!==hushGen)return;if(--pending<=0){pending=0;speaking=false;saidEnd=Date.now();quietUntil=Date.now()+900}};
   synth.speak(u);
  }
 }
@@ -1629,7 +1629,16 @@ function micOn(){
  });
 }
 $('#micBtn').onclick=micOn;
-const CMDS=[[/\b(slower|slow down|too fast)\b/,'slower'],[/\b(faster|speed up|quicker|too slow)\b/,'faster'],[/\b(normal|regular|usual) (speed|pace)\b/,'normalspeed'],[/\b(cancel|stop|skip|end) (the )?(timer|alarm)\b/,'tcancel'],[/\b(pause|wait|hold on|hang on)\b/,'hold'],[/\b(reset|restart|start over)( the)? (timer|alarm)\b|\b(timer|alarm) (reset|restart|start over)\b/,'treset'],[/\b(start|begin)\b(?!.*\b\d)(?=.*\b(timers?|alarms?|both|all)\b)/,'start'],[/\b(timer|alarm)\b/,'timer'],[/\b(start|begin|go)\b/,'start'],[/\b(done|continue|next|finished|ok next|resume|carry on|keep going)\b/,'next'],[/\b(repeat|again|say that again)\b/,'repeat'],[/\b(back|previous|go back)\b/,'back'],[/\b(ingredients)\b/,'ing'],[/\b(stop|quiet)\b/,'stop']];
+const CMDS=[[/\b(slower|slow down|too fast)\b/,'slower'],[/\b(faster|speed up|quicker|too slow)\b/,'faster'],[/\b(normal|regular|usual) (speed|pace)\b/,'normalspeed'],
+ [/\b(cancel|stop|skip|end) (the )?(timer|alarm)\b/,'tcancel'],
+ [/\b(pause|wait|hold on|hang on|hold up|one sec|one second|one moment|just a sec|just a second|just a moment|give me a (sec|second|minute|moment))\b/,'hold'],
+ [/\b(reset|restart|start over)( the)? (timer|alarm)\b|\b(timer|alarm) (reset|restart|start over)\b/,'treset'],[/\b(start|begin)\b(?!.*\b\d)(?=.*\b(timers?|alarms?|both|all)\b)/,'start'],[/\b(timer|alarm)\b/,'timer'],
+ [/\b(go back|back|previous|last step|step back)\b/,'back'],
+ [/\b(repeat|again|say that again|what was that|pardon|come again|what did you say|one more time)\b/,'repeat'],
+ [/\b(start|begin|go|go ahead|let's go|lets go|i'm ready|im ready|ready)\b/,'start'],
+ [/\b(done|continue|next|skip|finished|ok next|okay next|resume|carry on|keep going|move on|what's next|whats next|got it)\b/,'next'],
+ [/\b(ingredients)\b/,'ing'],
+ [/\b(stop|quiet|be quiet|shush|shh+|that's enough|thats enough|enough|silence)\b/,'stop']];
 let lastHeard='',asking=null;
 const QWORD=/^(how|what|what's|whats|when|where|which|why|who|can|could|should|shall|do|does|did|is|are|will|would|may|hey claude|question)\b/;
 /* questions while cooking: answered from this recipe, short enough to hear */
@@ -1686,7 +1695,10 @@ function hear(text,final,seg){
  const done=()=>{if(final){firedAt=0;fired=false}};
  /* while she talks, only "pause" / "stop" get through, and only if she isn't saying that word herself */
  if(speaking||Date.now()<quietUntil){
-  if(speaking&&tail){const h=CMDS.find(([re])=>re.test(tail));if(h&&/^(hold|stop|slower|faster|normalspeed)$/.test(h[1])&&!echo(tail.match(h[0])[0],true)){fired=true;firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
+  if(speaking&&tail){const h=CMDS.find(([re])=>re.test(tail));
+   const ok=h&&(/^(hold|stop|slower|faster|normalspeed)$/.test(h[1])||(step<0&&/^(start|next)$/.test(h[1])));
+   const own=h&&wordsOf(tail.match(h[0])[0]).every(w=>wordsOf(saidParts[saidIdx]||saidText).includes(w));
+   if(ok&&!own){fired=true;firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
   done();return}
  if(echo(final?t:tail)){done();return}
  /* serving changes, new timers and questions wait for the whole phrase */
@@ -1730,7 +1742,11 @@ function run0(c){
   if(/\bdouble\b/.test(t))scale[r.id]=fac(r)*2;else if(/\b(half|halve)\b/.test(t))scale[r.id]=fac(r)/2;else if(m)setServ(r,+m[1]||words[m[1]]);else return;
   drawStep();const b=parseFloat(r.servings);say(b?`Okay, the amounts are now for ${fmt(b*fac(r))}.`:`Okay, I've changed the amounts to ${fmt(fac(r))} times.`);return}
  if(c[0]==='t'&&c!=='stop'){timerCmd(c);return}
- if(c==='stop'){hush();const rung=timers.filter(x=>x.ring);if(rung.length){rung.forEach(x=>tTap(x.id,'x'));drawTimers()}}
+ if(c==='stop'){
+  /* stop talking, but remember where she was: "continue" or "start" picks it back up */
+  const was=speaking,rest=was?saidParts.slice(saidIdx).filter(x=>!/^\s*(I've started the|Your .* timer for .* is ready)/.test(x)).join(' ').trim():'';
+  hush();const rung=timers.filter(x=>x.ring);if(rung.length){rung.forEach(x=>tTap(x.id,'x'));drawTimers()}
+  if(rest){held={tids:[],rest};$('#heard').textContent='Stopped. Say continue or start to hear the rest.'}}
 }
 
 /* ---------- recipes shared from the phone's Share menu ----------
@@ -1754,6 +1770,7 @@ function snap(){try{window.claude?.hot?.snapshot(()=>({view,curId,step,draft,mod
 function boot(d){
  d=d||{};
  recipes=local();
+ try{devWords()}catch(e){}
  try{drawKitchen();drawRemind()}catch(e){}
  if(d.draft){$('#paste').value=d.draft;draft=d.draft}
  if(d.mode==='link')setMode('link');
@@ -1838,7 +1855,7 @@ downloads={save:async({filename,data})=>{
  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);
 }};
 document.querySelectorAll('.needsDl').forEach(b=>b.classList.remove('hidden'));
-$('#saveNote').textContent='Recipes are kept on this phone. Tap Save all to phone now and then for a backup copy.';
+$('#saveNote').textContent=`Recipes are kept on this ${DEV}. Tap Save all to ${DEV} now and then for a backup copy.`;
 }
 (()=>{const p=new URLSearchParams(location.search),t=p.get('text')||'',u=p.get('url')||(t.match(/https?:\/\/\S+/)||[])[0]||'';
  if(!u&&!t.trim())return;const hex=s=>[...new TextEncoder().encode(s)].map(b=>b.toString(16).padStart(2,'0')).join('');
