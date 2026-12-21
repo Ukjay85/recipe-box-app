@@ -1272,7 +1272,28 @@ let saidText='',saidEnd=0,held=null,saidParts=[],saidIdx=0;
 const wordsOf=t=>String(t).toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(Boolean);
 /* after she stops, a single word is the cook talking; a run of her own words is the mic catching up */
 function echo(t,strict){if(!speaking&&Date.now()-saidEnd>4000)return false;const said=new Set(wordsOf(saidText)),w=wordsOf(t);if(!strict&&w.length<2)return false;return w.length>0&&w.filter(x=>said.has(x)).length/w.length>=.6}
+/* what gets read aloud: no brackets, symbols or stray dots ("parenthesis dot") */
+function speakable(t){
+ return String(t||'')
+  .replace(/\[[^\]]*\]/g,' ')                                 /* [notes] */
+  .replace(/\((?:see )?notes?\s*\d*\)|\(\s*\)/gi,' ')          /* (Note 1), () */
+  .replace(/[()]/g,', ')
+  .replace(/(\d)\s*[-–—]\s*(\d)/g,'$1 to $2')                 /* 30-35 minutes */
+  .replace(/(\d)\s*[x×]\s*(\d)/gi,'$1 by $2')                   /* 9x13 pan */
+  .replace(/\s*°\s*([CF])\b/g,' degrees $1').replace(/°/g,' degrees')
+  .replace(/&/g,' and ').replace(/\bw\//gi,'with ').replace(/\+/g,' plus ')
+  .replace(/[*#_~•|<>{}"“”\\^=]/g,' ')
+  .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,' ')
+  .replace(/\.{2,}|…/g,'.')
+  .replace(/\s+([,.;:!?])/g,'$1')
+  .replace(/([,;:])(?:\s*[,;:])+/g,'$1')
+  .replace(/[,;:]\s*([.!?])/g,'$1')
+  .replace(/([.!?])(?:\s*[.,;:])+/g,'$1')
+  .replace(/^\s*[,.;:]\s*/,'')
+  .replace(/\s{2,}/g,' ').trim();
+}
 function say(text){
+ text=speakable(text);
  hush();saidText=String(text);saidParts=[saidText];saidIdx=0;
  const id=voiceId();
  if(id.startsWith('claude:')&&tts){
