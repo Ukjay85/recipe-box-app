@@ -1376,6 +1376,9 @@ function ingState(r){return ingMark[r.id]||(ingMark[r.id]={at:-1,hand:{}})}
 function ingUsed(r,i){const m=ingMark[r.id];if(!m)return false;if(i in m.hand)return m.hand[i];
  const upto=Math.min(m.at,r.steps.length);for(let k=0;k<upto;k++)if((r.steps[k].uses||[]).includes(i))return true;return false}
 function ingFlip(r,i){const m=ingState(r);m.hand[i]=!ingUsed(r,i)}
+/* the step you're on: its "You'll need" starts fresh (even if an earlier step used some of it), tap to cross out */
+function nowTicked(r,i){const m=ingMark[r.id];return !!(m&&m.now&&m.now.s===step&&m.now.t[i])}
+function nowFlip(r,i){const m=ingState(r);if(!m.now||m.now.s!==step)m.now={s:step,t:{}};m.now.t[i]=!m.now.t[i];if(m.now.t[i])m.hand[i]=true}
 function allIngList(r){const n=r.ingredients.filter((_,i)=>ingUsed(r,i)).length;
  return `<details class="allIng" id="cAll"${allIngOpen?' open':''}><summary>All ingredients <span>(${n} of ${r.ingredients.length} used)</span></summary><ul>${r.ingredients.map((x,i)=>`<li data-ing="${i}" class="${ingUsed(r,i)?'got':''}" role="checkbox" aria-checked="${ingUsed(r,i)}">${esc(noNote(ingText(r,x)))}</li>`).join('')}</ul></details>`}
 let allIngOpen=false;
@@ -1399,7 +1402,7 @@ function drawStep(){
   const s=r.steps[step],u=(s.uses||[]).map(i=>r.ingredients[i]).filter(Boolean);
   $('#cNum').textContent=`Step ${step+1} of ${n}`;
   $('#cText').textContent=stepText(r,s);
-  $('#cNeed').innerHTML=(u.length?`<b>You'll need</b><ul>${(s.uses||[]).filter(i=>r.ingredients[i]).map(i=>`<li data-ing="${i}" class="${ingUsed(r,i)?'got':''}" role="checkbox" aria-checked="${ingUsed(r,i)}">${esc(noNote(ingText(r,r.ingredients[i])))}</li>`).join('')}</ul>`:'<b>You\'ll need</b><ul><li>No new ingredients</li></ul>')+allIngList(r);
+  $('#cNeed').innerHTML=(u.length?`<b>You'll need</b><ul>${(s.uses||[]).filter(i=>r.ingredients[i]).map(i=>`<li data-ing="${i}" data-now="1" class="${nowTicked(r,i)?'got':''}" role="checkbox" aria-checked="${nowTicked(r,i)}">${esc(noNote(ingText(r,r.ingredients[i])))}</li>`).join('')}</ul>`:'<b>You\'ll need</b><ul><li>No new ingredients</li></ul>')+allIngList(r);
   $('#cNext').textContent=step===n-1?'Done':'Done · next';
  }
  $('#cBack').disabled=step<0;
@@ -1435,7 +1438,7 @@ function go(d){
  drawStep();say(spokenStep()+extra);snap();
 }
 /* messy hands: a tap on the step itself moves on (not on buttons, timers or the need list's links) */
-$('#cNeed').addEventListener('click',e=>{const li=e.target.closest('[data-ing]');if(!li)return;e.stopImmediatePropagation();const r=cur();ingFlip(r,+li.dataset.ing);drawStep()},true);
+$('#cNeed').addEventListener('click',e=>{const li=e.target.closest('[data-ing]');if(!li)return;e.stopImmediatePropagation();const r=cur();if(li.dataset.now)nowFlip(r,+li.dataset.ing);else ingFlip(r,+li.dataset.ing);drawStep()},true);
 $('#cNeed').addEventListener('toggle',e=>{if(e.target.id==='cAll')allIngOpen=e.target.open},true);
 for(const id of ['#cText','#cNum','#cNeed'])$(id).addEventListener('click',e=>{if(e.target.closest('a,button,input,select,textarea,summary,details,[data-ing]'))return;if(getSelection&&String(getSelection()).length)return;held=null;syncHold();go(1)});
 $('#cNext').onclick=()=>{held=null;syncHold();go(1)};
