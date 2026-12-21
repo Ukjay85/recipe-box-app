@@ -1590,7 +1590,7 @@ function say(text){
   const back=wantMic&&dict;
   speaking=true;
   Promise.resolve(back?dict.stop():0).catch(()=>{}).then(()=>tts.speak(text,{voice:id.slice(7),rate:rate()})).catch(()=>{})
-   .then(()=>{speaking=false;saidEnd=Date.now();quietUntil=Date.now()+900;if(back&&!$('#cook').classList.contains('hidden'))micOn()});
+   .then(()=>{speaking=false;saidEnd=Date.now();quietUntil=Date.now()+400;if(back&&!$('#cook').classList.contains('hidden'))micOn()});
   return;
  }
  if(!synth||!window.SpeechSynthesisUtterance)return;
@@ -1602,7 +1602,7 @@ function say(text){
   const u=new SpeechSynthesisUtterance(p.trim());u.rate=rate();u.pitch=1;
   if(v){u.voice=v;u.lang=v.lang}
   u.onstart=()=>{saidIdx=k};
-  u.onend=u.onerror=()=>{if(gen!==hushGen)return;if(--pending<=0){pending=0;speaking=false;saidEnd=Date.now();quietUntil=Date.now()+900}};
+  u.onend=u.onerror=()=>{if(gen!==hushGen)return;if(--pending<=0){pending=0;speaking=false;saidEnd=Date.now();quietUntil=Date.now()+400}};
   synth.speak(u);
  }
 }
@@ -1701,8 +1701,8 @@ function hear(text,final,seg){
  const done=()=>{if(final){firedAt=0;fired=false}};
  /* while she talks, only "pause" / "stop" get through, and only if she isn't saying that word herself */
  if(speaking||Date.now()<quietUntil){
-  if(speaking&&tail){const h=CMDS.find(([re])=>re.test(tail));
-   const ok=h&&(/^(hold|stop|slower|faster|normalspeed|back|repeat|next)$/.test(h[1])||(step<0&&h[1]==='start'));
+  if(tail){const h=CMDS.find(([re])=>re.test(tail));
+   const ok=h&&(/^(hold|stop|slower|faster|normalspeed|back|repeat|next)$/.test(h[1])||(h[1]==='start'&&(step<0||held||timers.some(x=>x.ready))));
    const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText)),own=h&&wordsOf(tail.match(h[0])[0]).every(w=>near.includes(w));
    if(ok&&!own){showHeard(tail.match(h[0])[0]);fired=true;firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
   done();return}
