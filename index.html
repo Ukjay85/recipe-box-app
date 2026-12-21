@@ -1037,7 +1037,7 @@ ${SCHEMA}`,{video:txt})}
  }catch(err){
   const busy=err&&['rate_limited','not_granted','no_helper','offline','daily_limit'].includes(err.code);
   if(isUrl&&!busy&&VID.test(txt)){setMode('text');vidSrc=txt;st.className='status err';st.textContent=`Couldn\u2019t get the recipe from that ${vidSite(txt)} video. Open the video, copy the words under it (press and hold the caption or description, then Copy) and paste them here. The video link is kept, so you can watch it from the recipe.`;$('#paste').focus();return}
-  if(isUrl&&!busy){setMode('text');st.className='status err';st.textContent='This website is blocking the app from reading it. Please copy the recipe text and paste it instead.';$('#paste').focus();return}
+  if(isUrl&&!busy){setMode('text');st.className='status err';let host='';try{host=new URL(txt).hostname.replace(/^www\./,'')}catch(x){}st.textContent=`${host||'This website'} doesn\u2019t let apps read its recipes. Open the recipe page, press and hold on the recipe to select it, tap Copy, then paste it here and tap Get recipe.`;$('#paste').focus();return}
   st.className='status err';
   st.textContent=err&&err.code==='daily_limit'?'Recipe box has reached today\u2019s free tidying limit. Try again tomorrow, or type the recipe in yourself with Edit.':err&&err.code==='rate_limited'?'The recipe helper is busy. Wait a minute and try again.':err&&err.code==='not_granted'?'Tidying was turned off for this page.':(err&&err.message)||'Something went wrong. Try again.';
  }finally{btn.disabled=false}
