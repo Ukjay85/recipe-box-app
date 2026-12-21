@@ -402,7 +402,7 @@ header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
      <form class="row" id="stapleForm"><input type="text" id="stapleAdd" placeholder="e.g. flour, olive oil" aria-label="Something you always have" style="flex:1;min-width:160px"><button type="submit" class="g">Add</button></form>
      <div class="chips" id="staples"></div>
     </div>
-    <div class="kset">
+    <div class="kset hidden">
      <label for="regionSel"><b>Prices</b></label>
      <p class="status">Recipes without prices get a rough cost from average US grocery prices (US Bureau of Labor Statistics). Pick your area.</p>
      <select id="regionSel" aria-label="Which area's average prices"></select>
@@ -726,7 +726,10 @@ const PRICE=/\$\s?(\d+(?:\.\d{1,2})?)|(\d+)\s?¢/;
 const COSTMIN=.8;
 /* how many of the main ingredients have a price, for saying why there's no cost */
 function costGap(r){let need=0,priced=0;for(const i of r.ingredients||[]){const key=shopKey(i.item||'');if(SKIP.test(key)||BITS.test(String(i.item||'').split(/,|\(/)[0]))continue;need++;const t=(i.qty||'')+' '+(i.item||'');if(PRICE.test(t)||estPrice(i)!=null)priced++}return{need,priced}}
+/* costs are switched off: the estimates came out too cheap to trust (kept here in case they come back) */
+const SHOW_COST=false;
 function recipeCost(r){
+ if(!SHOW_COST)return null;
  const st=extras.staples||[];let total=0,mine=0,priced=0,need=0,est=0;
  for(const i of r.ingredients||[]){const t=(i.qty||'')+' '+(i.item||''),m=t.match(PRICE),key=shopKey(i.item||'');
   const small=SKIP.test(key)||BITS.test(String(i.item||'').split(/,|\(/)[0]);if(!small)need++;
@@ -746,7 +749,7 @@ function drawChips(){
  const cats=CATS.filter(c=>recipes.some(r=>r.category===c));
  const mine=recipes.filter(r=>!r.example);
  const opts=[['all','All'],...(mine.some(r=>r.fav)?[['fav','★ Favourites']]:[]),...(mine.some(r=>(r.cooked||[]).length)?[['recent','Recently cooked']]:[]),
-  ...(mine.some(r=>{const m=totalMins(r);return m&&m<=30})?[['t30','Under 30 min']]:[]),...(mine.some(r=>{const m=totalMins(r);return m>30&&m<=60})?[['t60','Under 1 hour']]:[]),
+  ...(mine.some(r=>{const m=totalMins(r);return m&&m<=30})?[['t30','Under 30 min']]:[]),...(mine.some(r=>{const m=totalMins(r);return m>30&&m<=60})?[['t60','Under 1 hour']]:[]),...(mine.filter(r=>totalMins(r)).length>1?[['quick','Quickest first']]:[]),
   ...(mine.some(r=>{const c=recipeCost(r);return c&&c.full&&c.mine<10})?[['u10','Under $10']]:[]),...(mine.some(r=>{const c=recipeCost(r);return c&&c.full&&c.mine>=10&&c.mine<20})?[['u20','Under $20']]:[]),...(mine.filter(r=>recipeCost(r)).length>1?[['cheap','Cheapest first'],['value','Best value']]:[]),...cats.map(c=>['c:'+c,c])];
  if(!opts.some(o=>o[0]===filter))filter='all';
  $('#chips').innerHTML=opts.length>1?opts.map(([k,n])=>`<button type="button" data-f="${esc(k)}" aria-pressed="${filter===k}">${esc(n)}</button>`).join(''):'';
@@ -916,18 +919,20 @@ function drawList(){
  drawChips();
  const q=$('#find').value.trim().toLowerCase();
  const rs=all().filter(r=>!q||(r.title+' '+r.ingredients.map(i=>i.item).join(' ')+' '+(r.notes||'')+' '+(r.category||'')).toLowerCase().includes(q))
-  .filter(r=>{const m=totalMins(r);return filter==='all'||(filter==='fav'?r.fav:filter==='recent'?(r.cooked||[]).length:filter==='t30'?m&&m<=30:filter==='t60'?m&&m<=60:filter==='u10'?(c=>c&&c.full&&c.mine<10)(recipeCost(r)):filter==='u20'?(c=>c&&c.full&&c.mine<20)(recipeCost(r)):filter==='cheap'||filter==='value'?true:r.category===filter.slice(2))})
+  .filter(r=>{const m=totalMins(r);return filter==='all'||(filter==='fav'?r.fav:filter==='recent'?(r.cooked||[]).length:filter==='t30'?m&&m<=30:filter==='t60'?m&&m<=60:filter==='u10'?(c=>c&&c.full&&c.mine<10)(recipeCost(r)):filter==='u20'?(c=>c&&c.full&&c.mine<20)(recipeCost(r)):filter==='cheap'||filter==='value'||filter==='quick'?true:r.category===filter.slice(2))})
   .filter(r=>!r.example);
  const lastMade=r=>Math.max(0,...(r.cooked||[]));
  if(filter==='recent')rs.sort((a,b)=>lastMade(b)-lastMade(a)),rs.splice(10);
  /* cheapest first: by cost per serving when both have servings (a big batch isn't "dearer"), unpriced ones last */
- const flat=filter==='recent'||filter==='cheap'||filter==='value'||filter==='u10'||filter==='u20';
+ const flat=filter==='recent'||filter==='quick'||filter==='t30'||filter==='t60'||filter==='cheap'||filter==='value'||filter==='u10'||filter==='u20';
  /* best value: stars and cost together. Unrated counts as 3 stars; one star is worth about half again the price */
  if(filter==='value'){const per=r=>{const c=recipeCost(r);return c?(c.per!=null?c.per:c.mine):null};const ps=rs.map(per).filter(v=>v>0),lo=ps.length?Math.min(...ps):1;
   const score=r=>{const p=per(r);if(p==null)return -1e9;return (r.rating||3)-1.5*Math.log2(Math.max(p,.001)/lo)};rs.sort((a,b)=>score(b)-score(a))}
  if(filter==='cheap'||filter==='u10'||filter==='u20'){const key=r=>{const c=recipeCost(r);return !c?1e9:c.per!=null?c.per:c.mine};rs.sort((a,b)=>key(a)-key(b))}
+ /* quickest first, and the time filters, go by total time; recipes with no time go last */
+ if(filter==='quick'||filter==='t30'||filter==='t60'){const key=r=>totalMins(r)||1e9;rs.sort((a,b)=>key(a)-key(b))}
  const n=recipes.length;
- $('#count').textContent=n?(filter==='value'?'Best value: star rating and cost per serving together. Unrated recipes count as 3 stars. Costs are rough.':/^(cheap|u10|u20)$/.test(filter)?'Cheapest first, by cost per serving. Costs are rough, from prices on the ingredient lines.':`${n} recipe${n>1?'s':''}, A\u2013Z`):'None saved yet';$('#tryEx').classList.toggle('hidden',n>0);$('#dinnerBtn').classList.toggle('hidden',recipes.filter(r=>!r.example).length<2);
+ $('#count').textContent=n?(/^(quick|t30|t60)$/.test(filter)?'Quickest first, by total time. Recipes without a time come last.':filter==='value'?'Best value: star rating and cost per serving together. Unrated recipes count as 3 stars. Costs are rough.':/^(cheap|u10|u20)$/.test(filter)?'Cheapest first, by cost per serving. Costs are rough, from prices on the ingredient lines.':`${n} recipe${n>1?'s':''}, A\u2013Z`):'None saved yet';$('#tryEx').classList.toggle('hidden',n>0);$('#dinnerBtn').classList.toggle('hidden',recipes.filter(r=>!r.example).length<2);
  let last='';
  $('#list').innerHTML=rs.length?rs.map(r=>{
   if(flat)return card(r);
@@ -1101,7 +1106,7 @@ function drawRec(){
  $('#recBody').innerHTML=`
   ${r.example?'<span class="tag">Example recipe</span>':''}${justSaved?`<span class="saved">✓ Saved to your recipes${col?'':' on this '+DEV}</span>`:''}
   <div class="rhead">${okImg(r.img)?pic(r):''}<h2 class="rtitle">${esc(r.title)}</h2></div>
-  <div class="meta"><span class="serv"><button type="button" id="sMinus" aria-label="Fewer servings">−</button><span>${servLabel(r)}</span><button type="button" id="sPlus" aria-label="More servings">+</button></span><label class="servset">or type <input id="sNum" type="number" inputmode="decimal" min="0.5" step="any" aria-label="${parseFloat(r.servings)?'How many servings':'How many times the amounts'}" placeholder="${parseFloat(r.servings)?esc(fmt(parseFloat(r.servings)*fac(r))):'2'}">${parseFloat(r.servings)?'':'×'}</label>${r.time?`<span>Time <b>${esc(r.time)}</b></span>`:''}<span><b>${r.ingredients.length}</b> ingredient${r.ingredients.length===1?'':'s'}</span><span><b>${r.steps.length}</b> step${r.steps.length===1?'':'s'}</span>${(()=>{const c=recipeCost(r);if(!c){const g=costGap(r);return g.priced?`<span class="rcost status">No cost shown: only ${g.priced} of ${g.need} main ingredients ${g.priced===1?"has":"have"} a price, so it would look too cheap.</span>`:''}const f=fac(r);
+  <div class="meta"><span class="serv"><button type="button" id="sMinus" aria-label="Fewer servings">−</button><span>${servLabel(r)}</span><button type="button" id="sPlus" aria-label="More servings">+</button></span><label class="servset">or type <input id="sNum" type="number" inputmode="decimal" min="0.5" step="any" aria-label="${parseFloat(r.servings)?'How many servings':'How many times the amounts'}" placeholder="${parseFloat(r.servings)?esc(fmt(parseFloat(r.servings)*fac(r))):'2'}">${parseFloat(r.servings)?'':'×'}</label>${r.time?`<span>Time <b>${esc(r.time)}</b></span>`:''}<span><b>${r.ingredients.length}</b> ingredient${r.ingredients.length===1?'':'s'}</span><span><b>${r.steps.length}</b> step${r.steps.length===1?'':'s'}</span>${(()=>{const c=recipeCost(r);if(!c){if(!SHOW_COST)return '';const g=costGap(r);return g.priced?`<span class="rcost status">No cost shown: only ${g.priced} of ${g.need} main ingredients ${g.priced===1?"has":"have"} a price, so it would look too cheap.</span>`:''}const f=fac(r);
    /* the total follows the servings you pick; per serving stays the same */
    return `<span class="rcost">Rough cost <b>${money(c.mine*f)}</b>${c.per!=null?` · <b>${money(c.per)}</b> a ${esc(c.unit)}`:''}${c.total-c.mine>=.005?' (not counting what you always have)':''}${c.full?'':' · some items not priced'}${c.est?` · <span class="status">estimated from ${esc(REGIONS[region()])} prices (${BLS_DATE}) and typical store prices</span>`:''}</span>`})()}</div>${fac(r)>1.01?'<p class="status hint batch">Bigger batch? Cook it in extra trays or pans for the same time. If it all goes in one bigger dish, it may need longer, so check it\u2019s done before you take it out.</p>':fac(r)<.99?'<p class="status hint batch">Smaller batch? It may be ready a little sooner, so start checking a few minutes early.</p>':''}
   <div class="row" style="margin-top:12px"><span class="status">Units</span><div class="seg small" role="group" aria-label="Units">${[['orig','As written'],['metric','Metric'],['us','US']].map(([k,n])=>`<button type="button" data-u="${k}" aria-selected="${units===k}">${n}</button>`).join('')}</div></div>
