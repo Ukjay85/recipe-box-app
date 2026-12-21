@@ -431,7 +431,7 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
    <label for="vSel">Reading voice</label>
    <select id="vSel"></select>
    <label for="vRate">Speed</label>
-   <input type="range" id="vRate" min="0.6" max="1.5" step="0.01" value="0.92">
+   <input type="range" id="vRate" min="0.6" max="1.5" step="0.01" value="0.83">
    <button id="vTry" type="button" class="p">Try it</button>
   </div>
   <div class="prog"><i id="cProg"></i></div>
@@ -1391,7 +1391,7 @@ function spokenStep(){
  const r=cur(),n=r.steps.length;
  if(step>=n)return 'That was the last step. Enjoy your meal!';
  const s=r.steps[step],u=(s.uses||[]).map(i=>r.ingredients[i]).filter(Boolean);
- return `Step ${step+1} of ${n}. `+(u.length?`You'll need ${u.map(i=>(i.qty?iq(r,i)+' ':'')+i.item.split(',')[0]).join(', ')}. `:'')+stepText(r,s)+(step===n-1?' That is the last step.':'');
+ return `Step ${step+1} of ${n}. `+(u.length?`You'll need: ${u.map(i=>(i.qty?iq(r,i)+' ':'')+i.item.split(',')[0]).join('. ')}. `:'')+stepText(r,s)+(step===n-1?' That is the last step.':'');
 }
 function go(d){
  const r=cur();if(!r)return;
@@ -1552,7 +1552,8 @@ function voiceId(){
  if(vpref.id&&(vpref.id.startsWith('claude:')?tts:phoneVoices().some(v=>'phone:'+v.name===vpref.id)))return vpref.id;
  const p=phoneVoices()[0];return p?'phone:'+p.name:(tts?'claude:buttery':'');
 }
-const rate=()=>vpref.rate||.92;
+const DEFRATE=.83;   /* 10% slower than before; an old saved 'normal' (.92) counts as default */
+const rate=()=>vpref.rate&&Math.abs(vpref.rate-.92)>.001?vpref.rate:DEFRATE;
 let pending=0;
 function hush(){hushGen++;if(speaking)saidEnd=Date.now();try{synth&&synth.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}pending=0;speaking=false}
 /* what she last said, so the mic doesn't take her own words as commands */
@@ -1663,7 +1664,8 @@ async function ask(q){
  const box=$('#answer');box.classList.remove('hidden');
  box.innerHTML='<b></b><span></span>';box.querySelector('b').textContent='You asked: '+q;
  const out=box.querySelector('span');
- {const qa=quickAnswer(q,r);if(qa){out.textContent=qa;say(qa);return}}
+ const more=held&&held.rest?' Say continue for the rest.':'';
+ {const qa=quickAnswer(q,r);if(qa){out.textContent=qa;say(qa+more);return}}
  box.insertAdjacentHTML('beforeend','<br>'+gLink(q+' '+r.title));
  if(!sample){out.textContent='Questions aren\u2019t available right now. ';say('Sorry, I can\u2019t answer questions right now.');return}
  out.textContent='Thinking…';
@@ -1677,7 +1679,7 @@ The cook is ${step<0?'about to start':step>=r.steps.length?'finished':'on step '
  try{
   const res=await sample(`${ctx}\n\nThe cook asks, out loud while cooking: "${q}"\nAnswer in one to three short, plain sentences that sound natural read aloud. Use this recipe's amounts. No lists, no markdown.`,{modelTier:'default',signal:asking.signal});
   const a=String(res.text||'').trim()||'Sorry, I didn\u2019t catch that. Try asking again.';
-  out.textContent=a;say(a);
+  out.textContent=a;say(a+(held&&held.rest?' Say continue for the rest.':''));
  }catch(e){if(e&&e.name==='AbortError')return;out.textContent=e&&e.code==='rate_limited'?'The helper is busy. Ask again in a minute.':'Couldn\u2019t get an answer just now.';say(out.textContent)}
 }
 const gLink=q=>`<a class="glink" href="https://www.google.com/search?q=${encodeURIComponent(q)}">Search Google instead</a>`;
@@ -1714,18 +1716,26 @@ function hear(text,final,seg){
  const done=()=>{if(final){firedAt=0;fired=false}};
  /* while she talks, only "pause" / "stop" get through, and only if she isn't saying that word herself */
  if(speaking||Date.now()<quietUntil){
+  const cmdLike=t2=>{const hh=CMDS.find(([re])=>re.test(t2));return hh&&hh[1]!=='timer'&&wordsOf(t2).length<=4};
+  const qm=t.match(/\bhow (much|many|long)\b.*$/)||t.match(/\b(how|what's|whats|what|when|where|which|why|can|could|should|do i|does it|is it|are they)\b.*$/);
+  if(!fired&&qm&&!cmdLike(qm[0].trim())&&!$('#cook').classList.contains('hidden')){
+   const near=wordsOf(saidText),mine=wordsOf(qm[0]).filter(w=>!near.includes(w));
+   if(mine.length&&(mine.length>=2||/^how (much|many)/.test(qm[0]))){clearTimeout(askT);const q=qm[0].trim(),ws_=words;
+    askT=setTimeout(()=>{if(fired)return;fired=true;firedAt=ws_.length;firedWords=ws_.join(' ');const rest=speaking?saidParts.slice(saidIdx).join(' ').trim():'';hush();if(rest)held={tids:[],rest};showHeard(q);ask(q)},700)}
+   done();return}
   if(!fired&&XTIMER.test(t)&&!$('#cook').classList.contains('hidden')){const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText));
    if(!wordsOf(t.match(XTIMER)[0]).every(w=>near.includes(w))){fired=true;firedAt=words.length;firedWords=words.join(' ');showHeard(t.match(XTIMER)[0]);hush();extraTimer(t)}done();return}
   if(tail){const h=CMDS.find(([re])=>re.test(tail));
    const ok=h&&(h[1]!=='start'||step<0||held||timers.some(x=>x.ready));
    const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText)),own=h&&wordsOf(tail.match(h[0])[0]).every(w=>near.includes(w));
-   if(ok&&!own){showHeard(tail.match(h[0])[0]);fired=true;firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
+   if(ok&&!own&&h[1]==='repeat'&&speaking&&step>=0){fired=true;firedAt=words.length;firedWords=words.join(' ');showHeard(tail.match(h[0])[0]);const again=saidParts.slice(saidIdx).join(' ').trim();hush();say(again||spokenStep())}
+   else if(ok&&!own){showHeard(tail.match(h[0])[0]);fired=true;firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
   done();return}
  if(echo(final?t:tail)){done();return}
  /* serving changes, new timers and questions wait for the whole phrase */
  if(SERV.test(t)){if(final){lastHeard=t;if(!fired)run('serv');fired=false}return}
  if(XTIMER.test(t)){if(!fired&&!$('#cook').classList.contains('hidden')){fired=true;firedAt=words.length;firedWords=words.join(' ');extraTimer(t)}if(final)fired=false;return}
- if(QWORD.test(t.trim())){
+ if(QWORD.test(t.trim())&&!(()=>{const hh=CMDS.find(([re])=>re.test(t.trim()));return hh&&hh[1]!=='timer'&&wordsOf(t).length<=4})()){
   /* answer after a short silence instead of waiting for the phone to decide you're done */
   clearTimeout(askT);const cooking=!$('#cook').classList.contains('hidden');
   if(final){if(!fired&&cooking)ask(t);fired=false;return}
@@ -1742,7 +1752,7 @@ function run0(c){
  const r=cur();if(!r||$('#cook').classList.contains('hidden'))return;
  if(c==='slower'||c==='faster'||c==='normalspeed'){
   const was=rate(),SPEEDMSG=/^(Okay, (a little )?(slower|faster|back to normal speed)\.|That's as (slow|fast) as I go\.)\s*/;
-  const want=c==='normalspeed'?.92:Math.round(was*(c==='slower'?.9:1.1)*100)/100,nr=Math.max(.6,Math.min(1.5,want));
+  const want=c==='normalspeed'?DEFRATE:Math.round(was*(c==='slower'?.9:1.1)*100)/100,nr=Math.max(.6,Math.min(1.5,want));
   const prev=String(saidText||'').replace(SPEEDMSG,'')||spokenStep();hush();
   if(Math.abs(nr-was)<.005&&c!=='normalspeed'){say(`That's as ${c==='slower'?'slow':'fast'} as I go. `+prev);return}
   vpref.rate=nr;try{localStorage.setItem(LSV,JSON.stringify(vpref))}catch(x){}if($('#vRate'))$('#vRate').value=nr;
@@ -1761,7 +1771,7 @@ function run0(c){
  if(c==='next'){go(1);return}
  if(c==='repeat'){if(step<0)go(1);else say(spokenStep());return}
  if(c==='back'){if(step>0)go(-1);else if(step===0)say('This is the first step. '+spokenStep());return}
- if(c==='ing'){say('You will need '+r.ingredients.map(i=>(i.qty?iq(r,i)+' ':'')+i.item.split(',')[0]).join(', ')+'.');return}
+ if(c==='ing'){say('You will need: '+r.ingredients.map(i=>(i.qty?iq(r,i)+' ':'')+i.item.split(',')[0]).join('. ')+'.');return}
  if(c==='serv'){
   const t=lastHeard,m=t.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\b/),words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12};
   if(/\bdouble\b/.test(t))scale[r.id]=fac(r)*2;else if(/\b(half|halve)\b/.test(t))scale[r.id]=fac(r)/2;else if(m)setServ(r,+m[1]||words[m[1]]);else return;
