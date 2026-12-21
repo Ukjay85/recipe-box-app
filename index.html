@@ -310,6 +310,9 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
 .shopbtns button{flex:none;min-height:42px;padding:8px 14px;white-space:nowrap}
 #shopNote:not(:empty){display:block;margin-top:6px;font-size:14px}
 header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
+@keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.6)}100%{transform:scale(1)}}
+#shopCount.bump{animation:bump .6s ease}
+.undo{width:min(calc(100vw - 32px),520px);box-sizing:border-box}.undo span{flex:1;min-width:0}.undo button{flex:none}
 </style>
 </head>
 <body>
@@ -1049,7 +1052,15 @@ function drawRec(){
  $('#sPlus').onclick=()=>{bump(r,1);drawRec()};
  const sn=$('#sNum'),setN=()=>{const v=parseFloat(sn.value);if(v>0&&v<=1000){setServ(r,v);drawRec()}};
  sn.onchange=setN;sn.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();setN()}};
- $('#toShop').onclick=()=>{const n=addToShop(r);$('#shopMsg').textContent=n?`Added ${n} item${n>1?'s':''} to your shopping list.`:'Those are already on your list.'};
+ $('#toShop').onclick=e=>{const b=e.currentTarget;
+  if(b.dataset.added){show('shop');scrollTo(0,0);return}
+  const sn=shopSnap(),n=addToShop(r);drawShopCount();
+  b.dataset.added=1;b.classList.replace('g','p');b.textContent='✓ On your list · View it';
+  $('#shopMsg').textContent=n?`Added ${n} item${n>1?'s':''}.`:'Already on your list.';
+  /* a message at the bottom and a bounce on the tab, so it's clear even when scrolled down */
+  if(n)offerUndo(`Added ${n} item${n>1?'s':''} to your shopping list.`,()=>{shopBack(sn)();drawShopCount();b.dataset.added='';b.classList.replace('p','g');b.textContent='Add to shopping list';$('#shopMsg').textContent=''});
+  else offerUndo('Everything from this recipe is already on your list.',()=>{});
+  const t=$('#shopCount');t.classList.remove('bump');void t.offsetWidth;t.classList.add('bump')};
  $('#recBody .ing').addEventListener('change',e=>{if(!/^ing\d+$/.test(e.target.id))return;e.target.closest('li').classList.toggle('got',e.target.checked);ingState(r).hand[+e.target.id.slice(3)]=e.target.checked});
  const so=$('#saveOne');if(so)so.onclick=()=>saveFile([r],fileName(r.title),$('#delNote'));
  const d=$('#delBtn');
