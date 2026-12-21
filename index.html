@@ -289,6 +289,7 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
 .vtip{background:#fff;color:#1d1d1b;border-radius:18px;padding:14px 18px;margin:0 0 14px}.vtip ul{margin:6px 0 8px;padding-left:20px;line-height:1.6}.vtip p{margin:4px 0}.vtip .small{font-size:.85em;opacity:.75}.vtip button{margin-top:6px}
 .tm button.tadj{min-width:0;padding-left:12px;padding-right:12px}
 .rc .cost{display:block;font-size:.85em;color:var(--green,#2f6b45);font-weight:600}
+#haveChips{margin-top:12px}
 </style>
 </head>
 <body>
@@ -385,12 +386,13 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
 
   <section id="fridge" class="hidden">
    <div class="libhead">
-    <div><h2>Use what I have</h2><span class="status">Type or say what's in your fridge and cupboards. Salt, pepper, oil and water are taken as given.</span></div>
+    <div><h2>Use what I have</h2><span class="status">Type or say what's in your fridge and cupboards, one at a time or several with commas. Salt, pepper, oil and water are taken as given.</span></div>
    </div>
    <form class="row" id="haveForm">
-    <input type="text" id="have" placeholder="e.g. chicken, potatoes, lemon, garlic" aria-label="What you have" style="flex:1;min-width:200px">
-    <button class="p" type="submit">Find recipes</button>
+    <input type="text" id="have" placeholder="e.g. chicken, then Enter" aria-label="What you have" style="flex:1;min-width:200px">
+    <button class="p" type="submit">Add</button>
    </form>
+   <div class="chips" id="haveChips" role="group" aria-label="What you have"></div>
    <div id="matches"></div>
   </section>
 
@@ -839,7 +841,7 @@ function show(v){
  const tab=v==='rec'?'lib':v;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===tab?'page':'false'));
  if(v==='shop')drawShop();
  if(v==='plan')drawPlan();
- if(v==='fridge')drawMatches();
+ if(v==='fridge')drawHave();
  if(v==='lib'){drawRemind();drawKitchen()}
  snap();
 }
@@ -1214,7 +1216,7 @@ $('#planShop').onclick=()=>{
 /* ---------- what can I make: matched on this phone, no internet needed ---------- */
 const BASICS=/^(salt|pepper|black pepper|water|oil|olive oil|vegetable oil|sunflower oil|cooking spray|ice)$/;
 function drawMatches(){
- const have=$('#have').value.toLowerCase().split(/,|\band\b|\n/).map(x=>shopKey(x.trim())).filter(Boolean);
+ const have=haveKeys();
  const box=$('#matches');
  if(!have.length){box.innerHTML='';return}
  const rs=all().filter(r=>!r.example).map(r=>{
@@ -1226,11 +1228,25 @@ function drawMatches(){
   <div class="row"><button type="button" class="p" data-open="${esc(r.id)}">Open</button>${miss.length?`<button type="button" class="g" data-missing="${esc(r.id)}">Add missing to list</button>`:''}</div></div>`).join('')
   :'<p class="empty">None of your saved recipes use those. Try fewer or simpler words, like chicken, eggs, rice.</p>';
 }
-$('#haveForm').addEventListener('submit',e=>{e.preventDefault();drawMatches()});
+/* what you have: each Enter adds it as a chip and clears the box for the next one; kept for next time */
+let haveList=(()=>{try{return JSON.parse(localStorage.getItem('recipebox.have')||'[]')}catch(e){return[]}})();
+const splitHave=t=>String(t).split(/,|\band\b|\n|;/).map(x=>x.trim()).filter(Boolean);
+const haveKeys=()=>[...haveList,...splitHave($('#have').value)].map(x=>shopKey(x.toLowerCase())).filter(Boolean);
+function saveHave(){try{localStorage.setItem('recipebox.have',JSON.stringify(haveList))}catch(e){}}
+function drawHave(){
+ $('#haveChips').innerHTML=haveList.map((x,k)=>`<button type="button" data-unhave="${k}" aria-label="Remove ${esc(x)}">${esc(x)} ×</button>`).join('')+(haveList.length>1?'<button type="button" class="g" data-unhave="all">Clear all</button>':'');
+ drawMatches();
+}
+$('#haveForm').addEventListener('submit',e=>{e.preventDefault();const add=splitHave($('#have').value);
+ for(const x of add)if(!haveList.some(y=>shopKey(y.toLowerCase())===shopKey(x.toLowerCase())))haveList.push(x);
+ $('#have').value='';saveHave();drawHave();$('#have').focus()});
+$('#haveChips').addEventListener('click',e=>{const b=e.target.closest('[data-unhave]');if(!b)return;
+ if(b.dataset.unhave==='all'){const was=haveList;haveList=[];offerUndo('Cleared what you have.',()=>{haveList=was;saveHave();drawHave()})}else haveList.splice(+b.dataset.unhave,1);
+ saveHave();drawHave()});
 $('#matches').addEventListener('click',e=>{
  const o=e.target.closest('[data-open]');if(o){open(o.dataset.open);return}
  const m=e.target.closest('[data-missing]');if(!m)return;const r=byId(m.dataset.missing);
- const have=$('#have').value.toLowerCase().split(/,|\band\b|\n/).map(x=>shopKey(x.trim())).filter(Boolean);
+ const have=haveKeys();
  let n=0;for(const i of r.ingredients){const k=shopKey(i.item);if(BASICS.test(k)||SKIP.test(k)||have.some(h=>k.includes(h)||h.includes(k)))continue;
   if(extras.shop.some(x=>shopKey(x.name)===k&&!x.done))continue;extras.shop.push({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:i.item.split(',')[0].trim(),qty:iq(r,i),aisle:aisleOf(i.item),done:false,from:[r.title]});n++}
  if(n)saveExtras();m.textContent=n?`Added ${n}`:'Already on list';m.disabled=true});
