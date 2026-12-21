@@ -116,6 +116,8 @@ button.small{min-height:34px;padding:4px 12px;font-size:14px;margin-left:6px;ver
 .serv{display:inline-flex;align-items:center;gap:8px;background:var(--leaf);border-radius:99px;padding:3px}
 .serv button{min-height:40px;min-width:40px;padding:0;border-radius:99px;background:var(--bg);font-size:20px;line-height:1}
 .serv span{padding:0 6px;color:var(--ink)}
+.servset{display:inline-flex;align-items:center;gap:6px;color:var(--soft);font-size:15px}
+.servset input{width:72px;min-height:40px;padding:4px 8px;border:1px solid var(--line);border-radius:10px;font:inherit;color:var(--ink);background:var(--bg)}
 .rbtns{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:20px 0 6px}
 .rbtns .cookbtn{margin:0}
 .shopul{list-style:none;margin:0 0 8px;padding:0}
@@ -535,7 +537,7 @@ function drawRec(){
  $('#recBody').innerHTML=`
   ${r.example?'<span class="tag">Example recipe</span>':''}${justSaved?`<span class="saved">✓ Saved to your recipes${col?'':' on this phone'}</span>`:''}
   <h2 class="rtitle">${esc(r.title)}</h2>
-  <div class="meta"><span class="serv"><button type="button" id="sMinus" aria-label="Fewer servings">−</button><span>${servLabel(r)}</span><button type="button" id="sPlus" aria-label="More servings">+</button></span>${r.time?`<span>Time <b>${esc(r.time)}</b></span>`:''}<span><b>${r.ingredients.length}</b> ingredients</span><span><b>${r.steps.length}</b> steps</span></div>
+  <div class="meta"><span class="serv"><button type="button" id="sMinus" aria-label="Fewer servings">−</button><span>${servLabel(r)}</span><button type="button" id="sPlus" aria-label="More servings">+</button></span><label class="servset">or type <input id="sNum" type="number" inputmode="decimal" min="0.5" step="any" aria-label="${parseFloat(r.servings)?'How many servings':'How many times the amounts'}" placeholder="${parseFloat(r.servings)?esc(fmt(parseFloat(r.servings)*fac(r))):'2'}">${parseFloat(r.servings)?'':'×'}</label>${r.time?`<span>Time <b>${esc(r.time)}</b></span>`:''}<span><b>${r.ingredients.length}</b> ingredients</span><span><b>${r.steps.length}</b> steps</span></div>
   <div class="row" style="margin-top:12px"><span class="status">Units</span><div class="seg small" role="group" aria-label="Units">${[['orig','As written'],['metric','Metric'],['us','US']].map(([k,n])=>`<button type="button" data-u="${k}" aria-selected="${units===k}">${n}</button>`).join('')}</div></div>
   ${(()=>{const pl=prepList(r);return pl.length?`<div class="prep"><b>Before you start</b><ul>${pl.map(p=>`<li>${esc(convText(p,units))}</li>`).join('')}</ul></div>`:''})()}
   <div class="rbtns"><button class="p cookbtn" id="cookBtn" type="button">Cook hands-free</button><button class="g" id="toShop" type="button">Add to shopping list</button><span class="status" id="shopMsg" aria-live="polite"></span></div>
@@ -567,6 +569,8 @@ function drawRec(){
  }
  $('#sMinus').onclick=()=>{bump(r,-1);drawRec()};
  $('#sPlus').onclick=()=>{bump(r,1);drawRec()};
+ const sn=$('#sNum'),setN=()=>{const v=parseFloat(sn.value);if(v>0&&v<=1000){setServ(r,v);drawRec()}};
+ sn.onchange=setN;sn.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();setN()}};
  $('#toShop').onclick=()=>{const n=addToShop(r);$('#shopMsg').textContent=n?`Added ${n} item${n>1?'s':''} to your shopping list.`:'Those are already on your list.'};
  $('#recBody .ing').addEventListener('change',e=>e.target.closest('li').classList.toggle('got',e.target.checked));
  const so=$('#saveOne');if(so)so.onclick=()=>saveFile([r],fileName(r.title),$('#delNote'));
