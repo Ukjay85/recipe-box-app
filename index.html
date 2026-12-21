@@ -2177,6 +2177,11 @@ function hear(text,final,seg){
    if(ok&&!own&&h[1]==='repeat'&&speaking&&step>=0){fired=true;firedAt=words.length;firedWords=words.join(' ');showHeard(tail.match(h[0])[0]);const again=saidParts.slice(saidIdx).join(' ').trim();hush();say(again||spokenStep())}
    else if(ok&&!own){lastHeard=t;showHeard(tail.match(h[0])[0]);fired=true;firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
   done();return}
+ /* the phone's mic often runs the end of her own words and your "next" together ("…when it's in next").
+    A command at the very end that she didn't just say herself is you, whatever came before it. */
+ {const nw=words.slice(firedAt),end=nw.slice(-2).join(' '),eh=end&&!fired&&CMDS.find(([re])=>re.test(end));
+  if(eh&&!/^(timer|start)$/.test(eh[1])&&nw.length>wordsOf(end).length&&!QWORD.test(nw.join(' '))&&!/\b(how|what|when|why|where|which|should|can|do|is|will)\b/.test(nw.filter(w=>!wordsOf(saidText).includes(w)).join(' '))&&!wordsOf(end.match(eh[0])[0]).some(w=>wordsOf(saidText).includes(w))&&!$('#cook').classList.contains('hidden')){
+   fired=true;firedAt=words.length;firedWords=words.join(' ');lastHeard=end;showHeard(end.match(eh[0])[0]);run(eh[1]);done();return}}
  if(echo(final?t:tail)){done();return}
  /* serving changes, new timers and questions wait for the whole phrase */
  if(SERV.test(t)){if(final){lastHeard=t;if(!fired)run('serv');fired=false}return}
