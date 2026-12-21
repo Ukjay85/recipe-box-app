@@ -313,6 +313,14 @@ header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
 @keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.6)}100%{transform:scale(1)}}
 #shopCount.bump{animation:bump .6s ease}
 .undo{width:min(calc(100vw - 32px),520px);box-sizing:border-box}.undo span{flex:1;min-width:0}.undo button{flex:none}
+.backnote{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--leaf);border-radius:12px;padding:10px 14px;margin:10px 0 14px}
+.backnote p{margin:0;flex:1;min-width:200px;font-size:15px}
+.planempty{background:var(--card);border-radius:14px;padding:22px;text-align:center}
+.planempty p{margin:0 0 12px}
+.shopmore{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:22px;padding-top:14px;border-top:1px solid var(--line)}
+@keyframes flash{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 4px var(--tom,#e2432b)}}
+#kitchen.flash{animation:flash 1.4s ease}
+@media(min-width:601px){header.band{padding-block:clamp(14px,1.8vw,26px)}}
 </style>
 </head>
 <body>
@@ -363,13 +371,13 @@ header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
    </form>
 
    <div class="libhead">
-    <div><h2>Your recipes</h2><span class="status" id="count"></span> <button type="button" class="g small" id="tryEx">Try example</button> <button type="button" class="p small hidden" id="dinnerBtn">What's for dinner?</button></div>
+    <div><h2>Your recipes</h2><span class="status" id="count"></span> <button type="button" class="g small" id="tryEx">Try example</button> <button type="button" class="g small" id="kitchenGo">⚙ Your kitchen</button> <button type="button" class="p small hidden" id="dinnerBtn">What's for dinner?</button></div>
     <input type="search" id="find" placeholder="Search recipes" aria-label="Search recipes">
    </div>
+   <div class="backnote" role="note"><p id="saveNote">Recipes are kept on this phone.</p><button type="button" class="g small" id="backupNow">Back up now</button></div>
    <div class="dinner hidden" id="dinner" aria-live="polite"></div>
    <div class="chips" id="chips" role="group" aria-label="Show"></div>
    <div class="list" id="list"></div>
-   <p class="status" id="saveNote">Recipes are kept on this phone.</p>
    <div class="files" id="kitchen">
     <h3>Your kitchen</h3>
     <p class="status">Set these once. They stay on this phone.</p>
@@ -439,9 +447,6 @@ header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
      <button type="button" class="p" id="shopPlain">Copy for store app</button>
      <button type="button" class="g" id="shopOne" aria-pressed="false">One at a time</button>
      <button type="button" class="g" id="shopSend">Send the list</button>
-     <button type="button" class="g" id="shopCopy">Copy list</button>
-     <button type="button" class="g" id="shopClearDone">Remove ticked</button>
-     <button type="button" class="g" id="shopClearAll">Clear list</button>
     </div>
     <span class="status" id="shopNote" aria-live="polite"></span>
    </div>
@@ -450,6 +455,12 @@ header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
     <button class="p" type="submit">Add</button>
    </form>
    <div id="shopList"></div>
+   <div class="shopmore">
+    <span class="status">More:</span>
+    <button type="button" class="g small" id="shopCopy">Copy list with amounts</button>
+    <button type="button" class="g small" id="shopClearDone">Remove ticked</button>
+    <button type="button" class="g small" id="shopClearAll">Clear list</button>
+   </div>
   </section>
 
   <section id="rec" class="hidden">
@@ -967,6 +978,9 @@ function show(v){
  navPush({v,id:v==='rec'?curId:null});
  snap();
 }
+$('#kitchenGo').onclick=()=>{const k=$('#kitchen');k.scrollIntoView({behavior:'smooth',block:'start'});k.classList.remove('flash');void k.offsetWidth;k.classList.add('flash')};
+$('#backupNow').onclick=()=>{const b=$('#saveAll');if(b&&!b.classList.contains('hidden')){b.click();return}const f=$('#saveAll')?.closest('.files');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})};
+$('#days').addEventListener('click',e=>{if(e.target.closest('[data-golib]')){show('lib');scrollTo(0,0)}});
 /* the title and the pot go back to the recipe list */
 document.querySelectorAll('header .home').forEach(el=>{const go=()=>{show('lib');scrollTo(0,0)};el.addEventListener('click',go);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}})});
 /* the phone's Back button moves between the app's own pages instead of leaving the app */
@@ -1347,6 +1361,7 @@ function drawPlan(){
  for(const k of Object.keys(extras.plan))if(k<today)delete extras.plan[k];
  for(const k of Object.keys(extras.when))if(k.slice(0,10)<today)delete extras.when[k];
  const rs=all().filter(r=>!r.example);
+ if(!rs.length){$('#days').innerHTML='<div class="planempty"><p><b>Save a recipe first.</b> Then you can pick what to cook each day here.</p><button type="button" class="p" data-golib="1">Go to Recipes</button></div>';return}
  $('#days').innerHTML=weekDays().map((d,n)=>{const k=keys[n],ids=(extras.plan[k]||[]).filter(byId);
   return `<div class="day${n===0?' today':''}"><h3>${n===0?'Today':n===1?'Tomorrow':d.toLocaleDateString(undefined,{weekday:'long'})} <span class="status">${esc(d.toLocaleDateString(undefined,{day:'numeric',month:'short'}))}</span></h3>
   ${ids.length?`<ul class="planned">${ids.map(id=>`<li><div class="pl-top"><button type="button" class="open" data-open="${esc(id)}">${esc(byId(id).title)}</button><button type="button" class="x" data-unplan="${esc(k)}|${esc(id)}" aria-label="Remove ${esc(byId(id).title)}">×</button></div>${planTimes(k,byId(id))}</li>`).join('')}</ul>`:''}
@@ -2272,7 +2287,7 @@ downloads={save:async({filename,data})=>{
  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);
 }};
 document.querySelectorAll('.needsDl').forEach(b=>b.classList.remove('hidden'));
-$('#saveNote').textContent=`Recipes are kept on this ${DEV}. Tap Save all to ${DEV} now and then for a backup copy.`;
+$('#saveNote').textContent=`💾 Your recipes are kept only on this ${DEV}. Tap Back up now every so often to save a copy.`;
 }
 (()=>{const p=new URLSearchParams(location.search),t=p.get('text')||'',u=p.get('url')||(t.match(/https?:\/\/\S+/)||[])[0]||'';
  if(!u&&!t.trim())return;const hex=s=>[...new TextEncoder().encode(s)].map(b=>b.toString(16).padStart(2,'0')).join('');
