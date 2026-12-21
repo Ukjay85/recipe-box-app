@@ -287,6 +287,7 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
  .letter{margin:8px 0 -2px;font-size:22px}
 }
 .vtip{background:#fff;color:#1d1d1b;border-radius:18px;padding:14px 18px;margin:0 0 14px}.vtip ul{margin:6px 0 8px;padding-left:20px;line-height:1.6}.vtip p{margin:4px 0}.vtip .small{font-size:.85em;opacity:.75}.vtip button{margin-top:6px}
+.tm button.tadj{min-width:0;padding-left:12px;padding-right:12px}
 </style>
 </head>
 <body>
@@ -461,7 +462,7 @@ details.say summary{cursor:pointer;font-weight:600;color:#fff;min-height:44px;di
   <div class="answer hidden" id="answer" aria-live="polite"></div>
   <div class="mic" id="mic"><span class="dot"></span><span id="micText">Microphone off</span><button id="micBtn" type="button" class="hidden">Listen</button></div>
   <div class="heard" id="heard"></div>
-  <details class="say"><summary>Voice commands</summary><p>Say <b>start</b> (or go, let's go, ready), <b>next</b> (or next step, done, step done, finished, move on, what's next), <b>back</b> (or go back, previous, last step), <b>repeat</b> (or say that again, one more time, pardon), <b>pause</b> (or wait, hold on, one sec, not yet), <b>stop</b> (or quiet, stop talking, that's enough), or <b>ingredients</b> (or what do I need). Say <b>talk slower</b>, <b>talk faster</b> or <b>normal speed</b> to change how fast she reads. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. On oven and stove steps a timer gets ready by itself; say <b>start</b> once the pan is in. Say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Several timers can run at once; say <b>"cancel the rice timer"</b> to stop one by name.</p></details>
+  <details class="say"><summary>Voice commands</summary><p>Say <b>start</b> (or go, let's go, ready), <b>next</b> (or next step, done, step done, finished, move on, what's next), <b>back</b> (or go back, previous, last step), <b>repeat</b> (or say that again, one more time, pardon), <b>pause</b> (or wait, hold on, one sec, not yet), <b>stop</b> (or quiet, stop talking, that's enough), or <b>ingredients</b> (or what do I need). Say <b>talk slower</b>, <b>talk faster</b> or <b>normal speed</b> to change how fast she reads. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. On oven and stove steps a timer gets ready by itself; say <b>start</b> once the pan is in. Say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Several timers can run at once; say <b>"cancel the rice timer"</b> to stop one by name. To change a running timer, say <b>add 2 minutes</b>, <b>2 more minutes</b>, <b>take off a minute</b> or <b>set the timer to 5 minutes</b>.</p></details>
   <div class="cbtns">
    <button id="cBack" type="button">Back</button>
    <button id="cRep" type="button">Repeat</button>
@@ -1536,8 +1537,16 @@ function chime(){
  if(!actx)return;
  try{const t0=actx.currentTime;[0,.35,.7].forEach((d,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=[880,1175,1568][i];g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.4,t0+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.5);o.connect(g).connect(actx.destination);o.start(t0+d);o.stop(t0+d+.55)})}catch(e){}
 }
+/* change a timer while it runs: "add 2 minutes", "take off a minute", "set it to 5 minutes", or +1 / -1 */
+function tAdj(t,ms,to){
+ const now=Date.now();
+ if(t.ring){if(to==null&&ms<=0)return;t.ring=false;t.paused=false;t.ready=false;t.left=to!=null?to:ms;t.end=now+t.left;t.m=Math.max(t.m,Math.round(t.left/6e4)||1);return}
+ const cur_=t.paused?t.left:t.end-now,next=Math.max(5000,to!=null?to:cur_+ms);
+ if(t.paused)t.left=next;else t.end=now+next;
+}
 function tTap(id,act){
  const i=timers.findIndex(t=>t.id==id);if(i<0)return;const t=timers[i];
+ if(act==='+'||act==='-'){tAdj(t,act==='+'?60000:-60000);drawTimers();return}
  if(act==='r'){t.ring=false;t.paused=false;t.ready=false;t.left=t.m*60000;t.end=Date.now()+t.left}
  else if(act==='x'||t.ring)timers.splice(i,1);
  else if(t.paused){t.paused=false;t.ready=false;t.end=Date.now()+t.left}
@@ -1546,7 +1555,7 @@ function tTap(id,act){
 }
 function drawTimers(){
  const cooking=!$('#cook').classList.contains('hidden');
- const html=timers.map(t=>{const left=t.paused?t.left:t.end-Date.now();return `<div class="tm${t.paused?' paused':''}${t.ring?' ring':''}"><div><span class="clock">${t.ring?'Done!':clock(left)}</span><small>${esc(t.label)}${t.ready?' · tap Start when it\u2019s in':t.paused?' · paused':''}</small></div>${t.ring?`<button type="button" data-t="${t.id}" data-a="x">Stop alarm</button>`:`<button type="button" data-t="${t.id}" data-a="p">${t.paused?'Start':'Pause'}</button><button type="button" data-t="${t.id}" data-a="r" aria-label="Reset timer">Reset</button><button type="button" data-t="${t.id}" data-a="x" aria-label="Cancel timer">Cancel</button>`}</div>`}).join('');
+ const html=timers.map(t=>{const left=t.paused?t.left:t.end-Date.now();return `<div class="tm${t.paused?' paused':''}${t.ring?' ring':''}"><div><span class="clock">${t.ring?'Done!':clock(left)}</span><small>${esc(t.label)}${t.ready?' · tap Start when it\u2019s in':t.paused?' · paused':''}</small></div>${t.ring?`<button type="button" data-t="${t.id}" data-a="+" aria-label="One more minute">+1 min</button><button type="button" data-t="${t.id}" data-a="x">Stop alarm</button>`:`<button type="button" class="tadj" data-t="${t.id}" data-a="-" aria-label="One minute less">−1</button><button type="button" class="tadj" data-t="${t.id}" data-a="+" aria-label="One minute more">+1</button><button type="button" data-t="${t.id}" data-a="p">${t.paused?'Start':'Pause'}</button><button type="button" data-t="${t.id}" data-a="r" aria-label="Reset timer">Reset</button><button type="button" data-t="${t.id}" data-a="x" aria-label="Cancel timer">Cancel</button>`}</div>`}).join('');
  const nReady=timers.filter(t=>t.ready).length;
  const head=nReady>1?`<p class="tready">${nReady} timers ready. Tap Start on each one when it goes in, or say "start both".</p>`:'';
  $('#cTimers').innerHTML=cooking?head+html:'';$('#mini').innerHTML=cooking?'':html;
@@ -1578,6 +1587,28 @@ function timerCmd(c){
 /* extra timers: "set a timer for 10 minutes", "rice timer for 12 minutes", "5 minute timer" */
 const WN={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12,fifteen:15,twenty:20,'twenty five':25,thirty:30,forty:40,'forty five':45,fifty:50,sixty:60,ninety:90};
 const XTIMER=/\b(?:set |start )?(?:a |an )?(?:([a-z]+(?: [a-z]+)?) )?timer for (\d+(?:\.\d+)?|[a-z]+(?: [a-z]+)?) (minutes?|mins?|hours?|hrs?|seconds?)\b|\b(\d+|[a-z]+) (minute|hour|second) timer\b/;
+const TU='(minutes?|mins?|seconds?|secs?|hours?|hrs?)',TN='(\\d+(?:\\.\\d+)?|[a-z]+(?: [a-z]+)?)';
+const TADJ=new RegExp(
+ '\\b(?:add|plus|put on|give it|extend(?: it| the timer)?(?: by)?|another)\\s+(?:an? |another )?(?:extra |more )?(?:'+TN+'\\s+)?(?:more |extra )?'+TU+'\\b'+
+ '|\\b'+TN+'\\s+(?:more|extra)\\s+'+TU+'\\b'+
+ '|\\b(?:take off|take away|minus|subtract|knock off|less)\\s+(?:an? )?'+TN+'\\s+'+TU+'\\b'+
+ '|\\b(?:set|change|make|put)\\s+(?:the|my|that|this|it)\\s+(?:([a-z]+)\\s+)?(?:timer\\s+)?(?:to|at)\\s+'+TN+'\\s+'+TU+'\\b');
+function adjustTimer(text){
+ const m=text.match(TADJ);if(!m)return false;
+ const num=x=>x==null?1:/^\d/.test(x)?parseFloat(x):WN[x];
+ let n,u,mode;
+ if(m[2]){n=num(m[1]);u=m[2];mode='add'}else if(m[4]){n=num(m[3]);u=m[4];mode='add'}else if(m[6]){n=num(m[5]);u=m[6];mode='sub'}else{n=num(m[8]);u=m[9];mode='set'}
+ if(!n)return false;
+ const ms=n*(/^h/.test(u)?3600000:/^s/.test(u)?1000:60000);
+ const live=timers.filter(t=>!t.ready);if(!live.length)return false;
+ const heard=wordsOf(text);
+ const t=live.find(t=>wordsOf(t.say||t.name||'').some(w=>w.length>2&&!/^(timer|kitchen|cooking)$/.test(w)&&heard.some(h=>h===w||h+'s'===w||h===w+'s')))||live.find(t=>t.ring)||live.find(t=>!t.paused)||live[0];
+ const was=t.ring;tAdj(t,mode==='sub'?-ms:ms,mode==='set'?ms:null);drawTimers();
+ const who=t.say&&!/^(first|second|third|fourth)$/.test(t.say)?'the '+t.say+' timer':'the timer',left=t.paused?t.left:t.end-Date.now();
+ const amt=/^s/.test(u)?n+' second'+(n===1?'':'s'):mins(n*(/^h/.test(u)?60:1));
+ say(was?`Okay, ${amt} more.`:mode==='set'?`Okay, ${who} is set to ${clock(left)}.`:`Okay, ${mode==='add'?'added':'took off'} ${amt}. ${who[0].toUpperCase()+who.slice(1)} has ${left>=6e4?mins(Math.round(left/6e4)):clock(left)} to go.`);
+ return true;
+}
 function extraTimer(t){
  const m=t.match(XTIMER);if(!m)return false;
  const n=m[2]||m[4],u=m[3]||m[5],v=/^\d/.test(n)?parseFloat(n):WN[n];if(!v)return false;
@@ -1783,6 +1814,8 @@ function hear(text,final,seg){
    if(mine.length&&mine.length/wordsOf(qm[0]).length>=.4){clearTimeout(askT);const q=qm[0].trim(),ws_=words;
     askT=setTimeout(()=>{if(fired)return;fired=true;firedAt=ws_.length;firedWords=ws_.join(' ');const rest=speaking?saidParts.slice(saidIdx).join(' ').trim():'';hush();if(rest)held={tids:[],rest};showHeard(q);ask(q)},700)}
    done();return}
+  if(!fired&&TADJ.test(t)&&!$('#cook').classList.contains('hidden')){const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText));
+   if(!wordsOf(t.match(TADJ)[0]).every(w=>near.includes(w))&&timers.some(x=>!x.ready)){fired=true;firedAt=words.length;firedWords=words.join(' ');showHeard(t.match(TADJ)[0]);hush();adjustTimer(t)}done();return}
   if(!fired&&XTIMER.test(t)&&!$('#cook').classList.contains('hidden')){const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText));
    if(!wordsOf(t.match(XTIMER)[0]).every(w=>near.includes(w))){fired=true;firedAt=words.length;firedWords=words.join(' ');showHeard(t.match(XTIMER)[0]);hush();extraTimer(t)}done();return}
   if(tail){const h=CMDS.find(([re])=>re.test(tail));
@@ -1794,6 +1827,7 @@ function hear(text,final,seg){
  if(echo(final?t:tail)){done();return}
  /* serving changes, new timers and questions wait for the whole phrase */
  if(SERV.test(t)){if(final){lastHeard=t;if(!fired)run('serv');fired=false}return}
+ if(TADJ.test(t)&&timers.some(x=>!x.ready)){if(!fired&&!$('#cook').classList.contains('hidden')){fired=true;firedAt=words.length;firedWords=words.join(' ');adjustTimer(t)}if(final)fired=false;return}
  if(XTIMER.test(t)){if(!fired&&!$('#cook').classList.contains('hidden')){fired=true;firedAt=words.length;firedWords=words.join(' ');extraTimer(t)}if(final)fired=false;return}
  if(QWORD.test(t.trim())&&!(()=>{const hh=CMDS.find(([re])=>re.test(t.trim()));return hh&&hh[1]!=='timer'&&wordsOf(t).length<=4})()){
   /* answer after a short silence instead of waiting for the phone to decide you're done */
