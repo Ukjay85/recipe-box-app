@@ -1699,7 +1699,7 @@ function hear(text,final,seg){
  /* while she talks, only "pause" / "stop" get through, and only if she isn't saying that word herself */
  if(speaking||Date.now()<quietUntil){
   if(speaking&&tail){const h=CMDS.find(([re])=>re.test(tail));
-   const ok=h&&(/^(hold|stop|slower|faster|normalspeed)$/.test(h[1])||(step<0&&/^(start|next)$/.test(h[1])));
+   const ok=h&&(/^(hold|stop|slower|faster|normalspeed|back|repeat|next)$/.test(h[1])||(step<0&&h[1]==='start'));
    const own=h&&wordsOf(tail.match(h[0])[0]).every(w=>wordsOf(saidParts[saidIdx]||saidText).includes(w));
    if(ok&&!own){fired=true;firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
   done();return}
@@ -1738,7 +1738,7 @@ function run0(c){
   say(`${t.say&&!/^(first|second|third|fourth)$/.test(t.say)?t.say[0].toUpperCase()+t.say.slice(1)+' timer':'Timer'} started. ${t.left>=6e4?mins(Math.round(t.left/6e4)):clock(t.left)} to go.${rest.length?` Say start ${rest[0].say||'timer'} when ${/s$/.test(rest[0].say||'')?'they are':'it is'} in.`:''}`);return}
  if(c==='next'){go(1);return}
  if(c==='repeat'){if(step<0)go(1);else say(spokenStep());return}
- if(c==='back'){if(step>0)go(-1);return}
+ if(c==='back'){if(step>0)go(-1);else if(step===0)say('This is the first step. '+spokenStep());return}
  if(c==='ing'){say('You will need '+r.ingredients.map(i=>(i.qty?iq(r,i)+' ':'')+i.item.split(',')[0]).join(', ')+'.');return}
  if(c==='serv'){
   const t=lastHeard,m=t.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\b/),words={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12};
