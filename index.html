@@ -375,6 +375,10 @@ header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
  #paste{field-sizing:content;min-height:110px;max-height:50vh}
  #chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:calc(-1*max(5vw,16px));padding-right:36px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
  #chips::-webkit-scrollbar{display:none}#chips button{flex:none}
+ .shopbar{top:calc(-1*var(--tipH,0px))}
+ .shopul li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:4px 10px}.shopul .swap{grid-column:2;grid-row:2;justify-self:start}.shopul .x{grid-column:3;grid-row:1}
+ #shopAdd,#have,#stapleAdd{min-width:110px!important}
+ .shopbtns,.shopbtns.end{display:grid;grid-template-columns:1fr 1fr;overflow:visible;padding-right:0;-webkit-mask-image:none;mask-image:none}.shopbtns #shopPlain{grid-column:1/-1}.shopbtns button{padding:8px 6px}
  #setLink{display:block;width:100%;margin-top:18px}
  .rtop{margin-bottom:10px}
  .pcook .cookbtn{width:100%;margin:0;min-height:54px;font-size:19px}
@@ -1450,6 +1454,8 @@ function buyHint(name,qty){
 }
 function drawShopCount(){const n=extras.shop.filter(i=>!i.done).length;$('#shopCount').textContent=n||''}
 function drawShop(){
+ /* phones: the tip scrolls away, only the buttons stay on screen */
+ $('#shopBar').style.setProperty('--tipH',($('.shoptip').offsetHeight+10)+'px');
  const items=extras.shop,left=items.filter(i=>!i.done).length;
  $('#shopSub').textContent=items.length?`${left} to get${items.length-left?`, ${items.length-left} ticked`:''}`:'';
  $('#shopList').innerHTML=items.length?AISLE_ORDER.map(a=>[a,items.filter(i=>(i.aisle||'Other')===a)]).filter(g=>g[1].length).map(([a,is])=>
@@ -1595,7 +1601,7 @@ $('#shopPlain').onclick=()=>{
 };
 $('#shopOne').onclick=e=>{oneMode=!oneMode;e.currentTarget.setAttribute('aria-pressed',oneMode);e.currentTarget.classList.toggle('p',oneMode);e.currentTarget.classList.toggle('g',!oneMode);
  document.body.classList.toggle('oneat',oneMode);
- $('#shopNote').textContent=oneMode?'Tap an item to copy its name, then paste it into your store app\u2019s search. Tick the box once it\u2019s in your cart.':''};
+ $('#shopNote').textContent=oneMode?(PHONE.matches?'Tap an item to copy it, then paste it in your store\u2019s app.':'Tap an item to copy its name, then paste it into your store app\u2019s search. Tick the box once it\u2019s in your cart.'):''};
 /* in one-at-a-time mode, tapping the words copies instead of ticking */
 $('#shopList').addEventListener('click',e=>{if(!oneMode)return;const lab=e.target.closest('.shopul label');if(!lab)return;e.preventDefault();
  const id=lab.getAttribute('for').slice(2),it=extras.shop.find(x=>x.id===id);if(!it)return;const n=storeName(it.name);
