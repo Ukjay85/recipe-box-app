@@ -2010,7 +2010,7 @@ let pending=0,keepUtt=[],sayDog=0;
 function hush(){hushGen++;if(speaking)saidEnd=Date.now();try{synth&&synth.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}pending=0;speaking=false}
 /* what she last said, so the mic doesn't take her own words as commands */
 let hushGen=0,saidText='',saidEnd=0,held=null,saidParts=[],saidIdx=0;
-const wordsOf=t=>String(t).toLowerCase().replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(Boolean);
+const wordsOf=t=>String(t).toLowerCase().replace(/[‘’ʼ`]/g,"'").replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(Boolean);
 /* after she stops, a single word is the cook talking; a run of her own words is the mic catching up */
 function echo(t,strict){if(!speaking&&Date.now()-saidEnd>4000)return false;
  /* a short "start the potatoes" right after she offers it is you, not her */
@@ -2100,6 +2100,7 @@ const CMDS=[[/\b(slower|slow down|too fast)\b/,'slower'],[/\b(faster|speed up|qu
  [/\b(go on|next step|step done|step's done|steps done|that's done|thats done|it's done|its done|ready for the next|on to the next|onto the next)\b/,'next'],
  [/\b(start|begin|go|go ahead|let's go|lets go|let's start|lets start|let's begin|lets begin|let's do it|lets do it|let's cook|lets cook|start cooking|i'm ready|im ready|ready)\b/,'start'],
  [/\b(done|i'm done|im done|all done|did it|done that|continue|next|skip|finished|i'm finished|im finished|ok next|okay next|resume|carry on|keep going|move on|moving on|what's next|whats next|what now|then what|got it|proceed)\b/,'next'],
+ [/^\s*(text|necks|neck|nest|nexts|next's|nexus)\s*$/,'next'],   /* the computer often mishears a lone "next" */
  [/\b(ingredients|ingredient list|what do i need)\b/,'ing'],
  [/\b(stop|stop talking|quiet|be quiet|shush|shh+|shut up|that's enough|thats enough|enough|silence)\b/,'stop']];
 /* the command said last wins: in "...say start when it's ready, next" the "next" at the end is you */
