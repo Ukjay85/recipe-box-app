@@ -1993,7 +1993,7 @@ function voiceId(){
 }
 const DEFRATE=.83;   /* 10% slower than before; an old saved 'normal' (.92) counts as default */
 const rate=()=>vpref.rate&&Math.abs(vpref.rate-.92)>.001?vpref.rate:DEFRATE;
-let pending=0;
+let pending=0,keepUtt=[],sayDog=0;
 function hush(){hushGen++;if(speaking)saidEnd=Date.now();try{synth&&synth.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}pending=0;speaking=false}
 /* what she last said, so the mic doesn't take her own words as commands */
 let hushGen=0,saidText='',saidEnd=0,held=null,saidParts=[],saidIdx=0;
@@ -2038,10 +2038,14 @@ function say(text){
  /* one sentence at a time gives natural little pauses */
  const parts=(String(text).match(/[^.!?]+[.!?]*/g)||[text]).filter(p=>p.trim());
  pending=parts.length;speaking=true;saidParts=parts;saidIdx=0;const gen=hushGen;
+ /* Chrome on a computer sometimes never says it has finished a sentence (and drops ones nothing holds on to),
+    which left her "still talking" so the mic ignored you. Hold on to them, and give up waiting after a fair time. */
+ keepUtt=[];clearTimeout(sayDog);
+ sayDog=setTimeout(()=>{if(gen===hushGen&&speaking&&!(synth.speaking||synth.pending)){pending=0;speaking=false;saidEnd=Date.now();quietUntil=Date.now()+400}},2500+String(text).length*95/rate());
  for(const [k,p] of parts.entries()){
   const u=new SpeechSynthesisUtterance(p.trim());u.rate=rate();u.pitch=1;
   if(v){u.voice=v;u.lang=v.lang}
-  u.onstart=()=>{saidIdx=k};
+  keepUtt.push(u);u.onstart=()=>{saidIdx=k};
   u.onend=u.onerror=()=>{if(gen!==hushGen)return;if(--pending<=0){pending=0;speaking=false;saidEnd=Date.now();quietUntil=Date.now()+400}};
   synth.speak(u);
  }
@@ -2141,7 +2145,7 @@ $('#askForm').addEventListener('submit',e=>{e.preventDefault();const q=$('#askBo
 const SERV=/\b(make it|make this|make enough) (for )?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)\b|\bfor (\d+|two|three|four|five|six|seven|eight|nine|ten|twelve) (people|servings|portions)\b|\b(double|halve|half) (it|the recipe|the amounts)\b/;
 /* firedAt: how many words of this phrase were already used for a command. The phone often runs
    "next ... pause" together as one phrase, so later words still count once the first command fired. */
-let firedAt=0;
+let firedAt=0,firedTime=0;
 function hear(text,final,seg){
  const t=String(text||'').toLowerCase();
  /* "Heard:" shows what you said, not her own voice coming back through the mic */
@@ -2154,7 +2158,10 @@ function hear(text,final,seg){
  /* a new phrase: a new piece from the mic, or (Chrome sometimes reuses the same piece) a pause of over a second
     before the words start again, or the words no longer start with what was already acted on */
  const gap=!final&&now_-heardAt>1200,
-  newBit=seg!=null?(seg!==lastSeg||gap||(firedAt&&!same)):(firedAt>words.length||(firedAt&&!same)||(!final&&now_-heardAt>2500));
+  /* the very same words again well after they were acted on is you saying it again (Chrome on a computer
+     can hand over a second plain "next" looking exactly like the first one) */
+  again=firedAt&&same&&words.length===firedAt&&now_-firedTime>1500,
+  newBit=again||(seg!=null?(seg!==lastSeg||gap||(firedAt&&!same)):(firedAt>words.length||(firedAt&&!same)||(!final&&now_-heardAt>2500)));
  heardAt=now_;if(seg!=null)lastSeg=seg;if(newBit){firedAt=0;fired=false}
  const tail=words.slice(firedAt).slice(-4).join(' ');
  const done=()=>{if(final){firedAt=0;fired=false}};
@@ -2165,41 +2172,41 @@ function hear(text,final,seg){
   if(!fired&&qm&&!cmdLike(qm[0].trim())&&!$('#cook').classList.contains('hidden')){
    const near=wordsOf((saidParts[saidIdx-1]||'')+' '+saidParts.slice(saidIdx).join(' ')+' '+saidText),mine=wordsOf(qm[0]).filter(w=>!near.includes(w));
    if(mine.length&&mine.length/wordsOf(qm[0]).length>=.4){clearTimeout(askT);const q=qm[0].trim(),ws_=words;
-    askT=setTimeout(()=>{if(fired)return;fired=true;firedAt=ws_.length;firedWords=ws_.join(' ');const rest=speaking?saidParts.slice(saidIdx).join(' ').trim():'';hush();if(rest)held={tids:[],rest};showHeard(q);ask(q)},700)}
+    askT=setTimeout(()=>{if(fired)return;fired=true;firedTime=Date.now();firedAt=ws_.length;firedWords=ws_.join(' ');const rest=speaking?saidParts.slice(saidIdx).join(' ').trim():'';hush();if(rest)held={tids:[],rest};showHeard(q);ask(q)},700)}
    done();return}
   if(!fired&&TADJ.test(t)&&!$('#cook').classList.contains('hidden')){const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText));
-   if(!wordsOf(t.match(TADJ)[0]).every(w=>near.includes(w))&&timers.some(x=>!x.ready)){fired=true;firedAt=words.length;firedWords=words.join(' ');showHeard(t.match(TADJ)[0]);hush();adjustTimer(t)}done();return}
+   if(!wordsOf(t.match(TADJ)[0]).every(w=>near.includes(w))&&timers.some(x=>!x.ready)){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');showHeard(t.match(TADJ)[0]);hush();adjustTimer(t)}done();return}
   if(!fired&&XTIMER.test(t)&&!$('#cook').classList.contains('hidden')){const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText));
-   if(!wordsOf(t.match(XTIMER)[0]).every(w=>near.includes(w))){fired=true;firedAt=words.length;firedWords=words.join(' ');showHeard(t.match(XTIMER)[0]);hush();extraTimer(t)}done();return}
+   if(!wordsOf(t.match(XTIMER)[0]).every(w=>near.includes(w))){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');showHeard(t.match(XTIMER)[0]);hush();extraTimer(t)}done();return}
   if(tail){const h=CMDS.find(([re])=>re.test(tail));
    const ok=h&&(h[1]!=='start'||step<0||held||timers.some(x=>x.ready));
    const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText)),own=h&&wordsOf(tail.match(h[0])[0]).every(w=>near.includes(w));
-   if(ok&&!own&&h[1]==='repeat'&&speaking&&step>=0){fired=true;firedAt=words.length;firedWords=words.join(' ');showHeard(tail.match(h[0])[0]);const again=saidParts.slice(saidIdx).join(' ').trim();hush();say(again||spokenStep())}
-   else if(ok&&!own){lastHeard=t;showHeard(tail.match(h[0])[0]);fired=true;firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
+   if(ok&&!own&&h[1]==='repeat'&&speaking&&step>=0){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');showHeard(tail.match(h[0])[0]);const again=saidParts.slice(saidIdx).join(' ').trim();hush();say(again||spokenStep())}
+   else if(ok&&!own){lastHeard=t;showHeard(tail.match(h[0])[0]);fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');run(h[1])}}
   done();return}
  /* the phone's mic often runs the end of her own words and your "next" together ("…when it's in next").
     A command at the very end that she didn't just say herself is you, whatever came before it. */
  {const nw=words.slice(firedAt),end=nw.slice(-2).join(' '),eh=end&&!fired&&CMDS.find(([re])=>re.test(end));
   if(eh&&!/^(timer|start)$/.test(eh[1])&&nw.length>wordsOf(end).length&&!QWORD.test(nw.join(' '))&&!/\b(how|what|when|why|where|which|should|can|do|is|will)\b/.test(nw.filter(w=>!wordsOf(saidText).includes(w)).join(' '))&&!wordsOf(end.match(eh[0])[0]).some(w=>wordsOf(saidText).includes(w))&&!$('#cook').classList.contains('hidden')){
-   fired=true;firedAt=words.length;firedWords=words.join(' ');lastHeard=end;showHeard(end.match(eh[0])[0]);run(eh[1]);done();return}}
+   fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');lastHeard=end;showHeard(end.match(eh[0])[0]);run(eh[1]);done();return}}
  if(echo(final?t:tail)){done();return}
  /* serving changes, new timers and questions wait for the whole phrase */
  if(SERV.test(t)){if(final){lastHeard=t;if(!fired)run('serv');fired=false}return}
- if(TADJ.test(t)&&timers.some(x=>!x.ready)){if(!fired&&!$('#cook').classList.contains('hidden')){fired=true;firedAt=words.length;firedWords=words.join(' ');adjustTimer(t)}if(final)fired=false;return}
- if(XTIMER.test(t)){if(!fired&&!$('#cook').classList.contains('hidden')){fired=true;firedAt=words.length;firedWords=words.join(' ');extraTimer(t)}if(final)fired=false;return}
+ if(TADJ.test(t)&&timers.some(x=>!x.ready)){if(!fired&&!$('#cook').classList.contains('hidden')){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');adjustTimer(t)}if(final)fired=false;return}
+ if(XTIMER.test(t)){if(!fired&&!$('#cook').classList.contains('hidden')){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');extraTimer(t)}if(final)fired=false;return}
  if(QWORD.test(t.trim())&&!(()=>{const hh=CMDS.find(([re])=>re.test(t.trim()));return hh&&hh[1]!=='timer'&&wordsOf(t).length<=4})()){
   /* answer after a short silence instead of waiting for the phone to decide you're done */
   clearTimeout(askT);const cooking=!$('#cook').classList.contains('hidden');
   if(final){if(!fired&&cooking)ask(t);fired=false;return}
-  askT=setTimeout(()=>{if(!fired&&cooking&&!$('#cook').classList.contains('hidden')){fired=true;firedAt=words.length;firedWords=words.join(' ');ask(t)}},900);return}
+  askT=setTimeout(()=>{if(!fired&&cooking&&!$('#cook').classList.contains('hidden')){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');ask(t)}},900);return}
  if(tail){
   const hit=CMDS.find(([re])=>re.test(tail));
-  if(hit){fired=true;firedAt=words.length;firedWords=words.join(' ');lastHeard=t;run(hit[1])}
+  if(hit){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');lastHeard=t;run(hit[1])}
  }
  done();
 }
 function syncHold(){const b=$('#cHold');if(b){b.textContent=held?'Continue':'Pause';b.classList.toggle('on',!!held)}}
-function run(c){run0(c);syncHold()}
+function run(c){firedTime=Date.now();run0(c);syncHold()}
 function run0(c){
  const r=cur();if(!r||$('#cook').classList.contains('hidden'))return;
  if(c==='slower'||c==='faster'||c==='normalspeed'){
