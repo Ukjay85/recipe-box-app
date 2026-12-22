@@ -2162,12 +2162,14 @@ const SERV=/\b(make it|make this|make enough) (for )?(\d+|one|two|three|four|fiv
    "next ... pause" together as one phrase, so later words still count once the first command fired. */
 let firedAt=0,firedTime=0;
 /* voice log: the last few minutes of what the mic heard and what the app did with it, to copy and send when "next" sticks */
-const vlog=[];let vAct='',vWhy='';const vT0=Date.now();
+const vlog=[];let vAct='',vWhy='',heardT=0;const vT0=Date.now();
 function vl(x){const s_=((Date.now()-vT0)/1000).toFixed(1);vlog.push(s_+'s '+x);const cut=Date.now()-vT0-180000;while(vlog.length>500||(vlog.length&&parseFloat(vlog[0])*1000<cut))vlog.shift()}
 function hear(text,final,seg){
  const st=step;vAct='';vWhy='';
  vl(`mic${final?' (final)':''}${seg!=null?' ['+seg+']':''}: "${String(text||'').trim()}"${speaking?' · she is talking':Date.now()<quietUntil?' · just after she spoke':''}${firedAt?' · '+firedAt+' words used':''}`);
  try{hear0(text,final,seg)}catch(e){vl('  ERROR '+(e&&e.message));throw e}
+ /* "Heard:" clears after a few seconds, so an old "next" never looks like the one you just said */
+ clearTimeout(heardT);heardT=setTimeout(()=>{const hd=$('#heard');if(hd&&/^Heard:/.test(hd.textContent))hd.textContent=''},5000);
  if(vAct||st!==step)vl('  → '+(vAct||'')+(st!==step?' now on step '+(step+1):''));else if(vWhy)vl('  → ignored: '+vWhy);
 }
 function hear0(text,final,seg){
@@ -2355,24 +2357,35 @@ function fromSchema(s){
   steps:s.steps.map(text=>({text}))};
 }
 
-/* voice commands with Chrome's own speech recognition */
+/* voice commands with Chrome's own speech recognition.
+   Chrome on a computer can quietly go deaf after a few phrases while still looking switched on,
+   so listening starts afresh after each phrase you finish, and again if nothing at all comes in for a while. */
 {
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(SR){
-  let rec=null,on=false,runs=0;const cb={p(){},f(){},s(){}};
+  let rec=null,on=false,runs=0,lastRes=0,startedAt=0,freshT=0;const cb={p(){},f(){},s(){}};
+  let waitStart=null;
+  function make(){
+   const r=new SR();runs++;rec=r;r.continuous=true;r.interimResults=true;r.lang=navigator.language||'en-US';
+   const myRun=runs;
+   r.onstart=()=>{if(rec!==r)return;startedAt=Date.now();cb.s({state:'listening'});if(waitStart){waitStart.res();waitStart=null}};
+   r.onresult=e=>{if(rec!==r)return;lastRes=Date.now();let fin=false;
+    for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)fin=true;(e.results[i].isFinal?cb.f:cb.p)({text:t,seg:myRun+'.'+i})}
+    if(fin){clearTimeout(freshT);freshT=setTimeout(()=>fresh('after a phrase'),350)}};
+   r.onerror=e=>{if(rec!==r)return;vl('mic error: '+e.error);if(e.error==='not-allowed'||e.error==='service-not-allowed'){on=false;if(waitStart){waitStart.rej({code:'not_granted'});waitStart=null}}};
+   r.onend=()=>{if(rec!==r)return;if(on){setTimeout(()=>{if(rec===r&&on){try{runs++;r.start()}catch(x){fresh('restart failed')}}},250);return}rec=null;cb.s({state:'idle'})};
+   try{r.start()}catch(e){rec=null;if(waitStart){waitStart.rej(e);waitStart=null}}
+  }
+  /* drop the old listener and start a new one (a stuck one may never say it has ended) */
+  function fresh(why){if(!on)return;const old=rec;rec=null;
+   if(old){old.onresult=old.onend=old.onerror=old.onstart=null;try{old.abort()}catch(e){}}
+   vl('mic restarted ('+why+')');setTimeout(()=>{if(on&&!rec)make()},250)}
+  /* nothing heard at all for 8 seconds (not even her voice) while listening: start afresh */
+  setInterval(()=>{if(on&&rec&&startedAt&&Date.now()-Math.max(lastRes,startedAt)>8000)fresh('nothing heard for a while')},2000);
   dict={
    onPartial(f){cb.p=f},onFinal(f){cb.f=f},onState(f){cb.s=f},
-   start(){return new Promise((res,rej)=>{
-    on=true;if(rec){res();return}
-    rec=new SR();runs++;rec.continuous=true;rec.interimResults=true;rec.lang=navigator.language||'en-US';
-    let first=true;
-    rec.onstart=()=>{cb.s({state:'listening'});if(first){first=false;res()}};
-    rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;(e.results[i].isFinal?cb.f:cb.p)({text:t,seg:runs+'.'+i})}};
-    rec.onerror=e=>{vl('mic error: '+e.error);if(e.error==='not-allowed'||e.error==='service-not-allowed'){on=false;if(first){first=false;rej({code:'not_granted'})}}};
-    rec.onend=()=>{if(on){setTimeout(()=>{try{if(rec&&on){runs++;rec.start()}}catch(x){rec=null;cb.s({state:'idle'})}},250);return}rec=null;cb.s({state:'idle'})};
-    try{rec.start()}catch(e){rec=null;rej(e)}
-   })},
-   stop(){on=false;try{rec&&rec.stop()}catch(e){}return Promise.resolve()}
+   start(){return new Promise((res,rej)=>{on=true;if(rec){res();return}waitStart={res,rej};make()})},
+   stop(){on=false;clearTimeout(freshT);const old=rec;try{old&&old.stop()}catch(e){}return Promise.resolve()}
   };
   dict.onPartial(({text,seg})=>hear(text,false,seg));
   dict.onFinal(({text,seg})=>hear(text,true,seg));
