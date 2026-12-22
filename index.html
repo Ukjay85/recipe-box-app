@@ -2203,7 +2203,8 @@ function hear0(text,final,seg){
   if(tail){const h=CMDS.find(([re])=>re.test(tail));
    const ok=h&&(h[1]!=='start'||step<0||held||timers.some(x=>x.ready));
    const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText)),own=h&&wordsOf(tail.match(h[0])[0]).every(w=>near.includes(w));
-   if(ok&&!own&&h[1]==='repeat'&&speaking&&step>=0){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');showHeard(tail.match(h[0])[0]);const again=saidParts.slice(saidIdx).join(' ').trim();hush();say(again||spokenStep())}
+   if(ok&&!own&&h[1]==='repeat'&&speaking&&step>=0&&twice('repeat')){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');vWhy='same command again right away (the mic sent it twice)'}
+   else if(ok&&!own&&h[1]==='repeat'&&speaking&&step>=0){lastCmd='repeat';lastCmdAt=Date.now();vAct='command: repeat';fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');showHeard(tail.match(h[0])[0]);const again=saidParts.slice(saidIdx).join(' ').trim();hush();say(again||spokenStep())}
    else if(ok&&!own){lastHeard=t;showHeard(tail.match(h[0])[0]);fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');run(h[1])}
    else if(h)vWhy=own?'she was saying that word herself':'not a command while she talks';}
   else if(fired)vWhy='already used these words';
@@ -2231,7 +2232,12 @@ function hear0(text,final,seg){
  done();
 }
 function syncHold(){const b=$('#cHold');if(b){b.textContent=held?'Continue':'Pause';b.classList.toggle('on',!!held)}}
-function run(c){firedTime=Date.now();vAct+=(vAct?', ':'')+'command: '+c;run0(c);syncHold()}
+/* Chrome on a computer often sends the same spoken word twice (split up, then joined onto the end of her
+   last sentence), which skipped a step. The same command again within about a second is that echo, not you. */
+let lastCmd='',lastCmdAt=0;
+const twice=c=>c===lastCmd&&Date.now()-lastCmdAt<1300&&/^(next|back|repeat|start|ing|hold|stop)$/.test(c);
+function run(c){if(twice(c)){vWhy='same command again right away (the mic sent it twice)';return}
+ lastCmd=c;lastCmdAt=Date.now();firedTime=Date.now();vAct+=(vAct?', ':'')+'command: '+c;run0(c);syncHold()}
 function run0(c){
  const r=cur();if(!r||$('#cook').classList.contains('hidden'))return;
  if(c==='slower'||c==='faster'||c==='normalspeed'){
