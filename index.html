@@ -330,7 +330,6 @@ header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .lo-pick{margin-top:6px;font-size:14px;min-height:36px}
 .lo-day{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--leaf);border-radius:10px;padding:6px 10px;margin:6px 0}
 .tsel{min-height:42px;font-size:16px;padding:6px 10px;border-radius:10px}
-.vlogrow{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px;flex-wrap:wrap}.vlogrow button{font-size:.8em;color:#fff;background:transparent;border:1.5px solid rgba(255,255,255,.55)}#vlogNote{font-size:.85em}#vlogBox{width:100%;height:9em;margin-top:6px;font:12px/1.35 monospace}
 </style>
 </head>
 <body>
@@ -529,7 +528,6 @@ header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
   <div class="answer hidden" id="answer" aria-live="polite"></div>
   <div class="mic" id="mic"><span class="dot"></span><span id="micText">Microphone off</span><button id="micBtn" type="button" class="hidden">Listen</button></div>
   <div class="heard" id="heard"></div>
-  <div class="vlogrow"><button id="vlogBtn" type="button" class="g small">Copy voice log</button><span id="vlogNote"></span></div><textarea id="vlogBox" class="hidden" readonly aria-label="Voice log"></textarea>
   <details class="say"><summary>Voice commands</summary><p>Say <b>start</b> (or go, let's go, ready), <b>next</b> (or next step, done, step done, finished, move on, what's next), <b>back</b> (or go back, previous, last step), <b>repeat</b> (or say that again, one more time, pardon), <b>pause</b> (or wait, hold on, one sec, not yet), <b>stop</b> (or quiet, stop talking, that's enough), or <b>ingredients</b> (or what do I need). Say <b>talk slower</b>, <b>talk faster</b> or <b>normal speed</b> to change how fast she reads. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. On oven and stove steps a timer gets ready by itself; say <b>start</b> once the pan is in. Say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Several timers can run at once; say <b>"cancel the rice timer"</b> to stop one by name. To change a running timer, say <b>add 2 minutes</b>, <b>2 more minutes</b>, <b>take off a minute</b> or <b>set the timer to 5 minutes</b>.</p></details>
   <div class="cbtns">
    <button id="cBack" type="button">Back</button>
@@ -1727,12 +1725,6 @@ function exitCook(done){
  snap();
 }
 $('#exitCook').onclick=()=>exitCook();
-$('#vlogBtn').onclick=async()=>{
- const r=cur(),txt=`Recipe box voice log (${ON_PC?'computer':'phone'}, ${navigator.userAgent.match(/(Edg|Chrome|Firefox|Safari)\/[\d.]+/)?.[0]||'browser'})\nRecipe: ${r?r.title:'?'}, on step ${step+1}\n`+vlog.join('\n');
- const box=$('#vlogBox');let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(e){}
- if(ok){box.classList.add('hidden');$('#vlogNote').textContent='✓ Copied. Paste it to Claude.'}
- else{box.value=txt;box.classList.remove('hidden');box.focus();box.select();$('#vlogNote').textContent='Press Ctrl+C (or hold and Copy), then paste it to Claude.'}
- setTimeout(()=>{$('#vlogNote').textContent=''},8000)};
 $('#vtipOk').onclick=()=>{$('#vtipCard').classList.add('hidden');localStorage.setItem('recipebox.voiceTip','3')};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#cook').classList.contains('hidden'))exitCook()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wake===null&&!$('#cook').classList.contains('hidden'))try{navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{})}catch(e){}});
