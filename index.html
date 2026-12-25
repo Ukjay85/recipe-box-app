@@ -227,6 +227,8 @@ ol.steps li::before{content:counter(s);width:36px;height:36px;border-radius:50%;
 .ctop{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .ctop button{background:rgba(255,255,255,.12);color:#fff}
 .ctitle{font-size:20px;font-family:"DM Serif Display",Georgia,serif;color:#cfe3d6}
+.noisy{display:flex;gap:12px;align-items:center;min-height:48px;font-size:16px;line-height:1.35;cursor:pointer}
+.noisy input{width:26px;height:26px;flex:none;accent-color:var(--tom);margin:0}
 .vpanel{display:grid;gap:8px;background:#fff;color:#18201b;border-radius:16px;padding:14px 16px}
 .vpanel label{font-weight:700;font-size:15px}
 .vpanel select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1.5px solid #dfe6e0;padding:8px;background:#fff;color:#18201b;width:100%}
@@ -394,7 +396,7 @@ header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
  #cook.band{padding-top:12px;padding-bottom:0}#cook .wrap{gap:14px}
  .ctop{flex-wrap:nowrap}.ctop .row{flex:none;flex-wrap:nowrap;gap:6px}.ctop .row>*{padding:8px 14px}
  .ctitle{font-size:18px;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
- #cook .need{order:1}#cook .mic,#cook .heard{order:2}#cook .xt,#cook .vlogrow,#cook #vlogBox,#cook .say{order:3}#cook .cbtns{order:4}
+ #cook .need{order:1}#cook .mic,#cook .heard,#cook .noisy{order:2}#cook .xt,#cook .vlogrow,#cook #vlogBox,#cook .say{order:3}#cook .cbtns{order:4;grid-template-columns:1fr 1.12fr 1.3fr 1.3fr}#cook .cbtns button{padding-left:3px;padding-right:3px}
  #cook .cbtns button{min-height:66px}
 }
 </style>
@@ -602,8 +604,9 @@ header .home{cursor:pointer;-webkit-tap-highlight-color:transparent}
   <div class="answer hidden" id="answer" aria-live="polite"></div>
   <div class="mic" id="mic"><span class="dot"></span><span id="micText">Microphone off</span><button id="micBtn" type="button" class="hidden">Listen</button></div>
   <div class="heard" id="heard"></div>
+  <label class="noisy"><input type="checkbox" id="noisy"> <span><b>Noisy kitchen:</b> only listen when I say “Chef” first, like “Chef, next”</span></label>
   <div class="vlogrow"><button id="vlogBtn" type="button" class="g small">Copy voice log</button><span id="vlogNote"></span></div><textarea id="vlogBox" class="hidden" readonly aria-label="Voice log"></textarea>
-  <details class="say"><summary>Voice commands</summary><p>Say <b>start</b> (or go, let's go, ready), <b>next</b> (or next step, done, step done, finished, move on, what's next), <b>back</b> (or go back, previous, last step), <b>repeat</b> (or say that again, one more time, pardon), <b>pause</b> (or wait, hold on, one sec, not yet), <b>stop</b> (or quiet, stop talking, that's enough), or <b>ingredients</b> (or what do I need). Say <b>talk slower</b>, <b>talk faster</b> or <b>normal speed</b> to change how fast she reads. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. On oven and stove steps a timer gets ready by itself; say <b>start</b> once the pan is in. Say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Several timers can run at once; say <b>"cancel the rice timer"</b> to stop one by name. To change a running timer, say <b>add 2 minutes</b>, <b>2 more minutes</b>, <b>take off a minute</b> or <b>set the timer to 5 minutes</b>.</p></details>
+  <details class="say"><summary>Voice commands</summary><p><b>Noisy room?</b> Say <b>“Chef”</b> first, like <b>“Chef, next”</b>, and I’ll know it’s for me. </p><p>Say <b>start</b> (or go, let's go, ready), <b>next</b> (or next step, done, step done, finished, move on, what's next), <b>back</b> (or go back, previous, last step), <b>repeat</b> (or say that again, one more time, pardon), <b>pause</b> (or wait, hold on, one sec, not yet), <b>stop</b> (or quiet, stop talking, that's enough), or <b>ingredients</b> (or what do I need). Say <b>talk slower</b>, <b>talk faster</b> or <b>normal speed</b> to change how fast she reads. Ask anything, like <b>"how much butter?"</b> or <b>"what can I use instead of eggs?"</b> Say <b>"make it for 8"</b> to change the amounts. On oven and stove steps a timer gets ready by itself; say <b>start</b> once the pan is in. Say <b>"set a timer for 10 minutes"</b> to start a different one, <b>timer</b> for time left, <b>pause</b> (stops talking and the timer until you say <b>continue</b>), <b>reset timer</b> or <b>cancel timer</b>. Several timers can run at once; say <b>"cancel the rice timer"</b> to stop one by name. To change a running timer, say <b>add 2 minutes</b>, <b>2 more minutes</b>, <b>take off a minute</b> or <b>set the timer to 5 minutes</b>.</p></details>
   <div class="cbtns">
    <button id="cBack" type="button">Back</button>
    <button id="cRep" type="button">Repeat</button>
@@ -2110,7 +2113,7 @@ const rate=()=>vpref.rate&&Math.abs(vpref.rate-.92)>.001?vpref.rate:DEFRATE;
 let pending=0,keepUtt=[],sayDog=0;
 function hush(){hushGen++;if(speaking)saidEnd=Date.now();try{synth&&synth.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}pending=0;speaking=false}
 /* what she last said, so the mic doesn't take her own words as commands */
-let hushGen=0,saidText='',saidEnd=0,held=null,saidParts=[],saidIdx=0;
+let hushGen=0,saidBefore='',saidText='',saidEnd=0,held=null,saidParts=[],saidIdx=0;
 const wordsOf=t=>String(t).toLowerCase().replace(/[‘’ʼ`]/g,"'").replace(/[^a-z0-9' ]+/g,' ').split(/\s+/).filter(Boolean);
 /* after she stops, a single word is the cook talking; a run of her own words is the mic catching up */
 function echo(t,strict){if(!speaking&&Date.now()-saidEnd>4000)return false;
@@ -2138,7 +2141,7 @@ function speakable(t){
 }
 function say(text){
  text=speakable(text);vl('she says: '+String(text).slice(0,90)+(String(text).length>90?'…':''));
- hush();saidText=String(text);saidParts=[saidText];saidIdx=0;
+ hush();if(saidText&&saidText!==String(text))saidBefore=saidText;saidText=String(text);saidParts=[saidText];saidIdx=0;
  const id=voiceId();
  if(id.startsWith('claude:')&&tts){
   const back=wantMic&&dict;
@@ -2180,7 +2183,7 @@ $('#vRate').oninput=e=>{vpref.rate=+e.target.value;try{localStorage.setItem(LSV,
 $('#vTry').onclick=()=>say("Hi! Preheat the oven to 180 degrees, then line your tin with baking paper.");
 
 /* listening */
-function micUI(on,msg){$('#mic').classList.toggle('on',on);$('#micText').textContent=msg;$('#micBtn').classList.toggle('hidden',on||!dict)}
+function micUI(on,msg){if(on&&vpref.noisy)msg='Listening for “Chef…”';$('#mic').classList.toggle('on',on);$('#micText').textContent=msg;$('#micBtn').classList.toggle('hidden',on||!dict)}
 function micOn(){
  if(!dict){micUI(false,'Voice listening needs Chrome on your phone. The buttons work too.');return}
  wantMic=true;
@@ -2191,6 +2194,8 @@ function micOn(){
  });
 }
 $('#micBtn').onclick=micOn;
+$('#noisy').checked=!!vpref.noisy;
+$('#noisy').onchange=e=>{vpref.noisy=e.target.checked;calledUntil=0;try{localStorage.setItem(LSV,JSON.stringify(vpref))}catch(x){}if($('#mic').classList.contains('on'))micUI(true,'Listening… say a command')};
 const CMDS=[[/\b(slower|slow down|too fast)\b/,'slower'],[/\b(faster|speed up|quicker|too slow)\b/,'faster'],[/\b(normal|regular|usual) (speed|pace)\b/,'normalspeed'],
  [/\b(stop|pause|hold) (the |my |that |this )?([a-z]+ ){0,2}(timers?|alarms?)\b/,'stop'],
  [/\b(cancel|skip|end|kill|turn off|delete|remove|get rid of) (the |my |that |this )?([a-z]+ ){0,2}(timers?|alarms?)\b/,'tcancel'],
@@ -2263,22 +2268,63 @@ const SERV=/\b(make it|make this|make enough) (for )?(\d+|one|two|three|four|fiv
 /* firedAt: how many words of this phrase were already used for a command. The phone often runs
    "next ... pause" together as one phrase, so later words still count once the first command fired. */
 let firedAt=0,firedTime=0;
+/* ---- background talk (TV, people chatting) ----
+   A command counts when it's said more or less by itself, not in the middle of a sentence about something else.
+   uttAt: where the latest words after a pause begin, so "next" still works after a stretch of TV talk.
+   Everyday words (go, back, ready, done...) also wait a moment to see whether a sentence follows.
+   Saying "Chef" first always gets through, and with "Noisy kitchen" on nothing else does. */
+let uttAt=0,uttWords=[],called=false,calledUntil=0,calledSeg='',pendT=0,pendText='';
+const CHEF=/\b(?:chefs?|shef|jeff)\b[\s,.!?]*/g;
+const FILL=new Set("ok okay um uh er hey please now then the a an to and so that this it it's its one i i'm im we can you could let's lets go just me my on yes yeah yep alright right well for said in is are with from again both all them those everything step steps recipe talk read speak little bit of 1 2 3 4 5 6 7 8 9 10 11 12".split(' '));
+const LOOSE=/^(go|back|before that|ready|i'm ready|im ready|again|pardon|enough|silence|quiet|done|begin|skip|continue|finished|proceed|move on|moving on|got it|did it|wait|faster|slower|quicker|text|necks?|nests?|nexts|next's|nexus)$/;
+const herWords=()=>{const r=cur(),s=r&&r.steps[step];return[...wordsOf(saidText),...wordsOf(saidBefore),...(s?wordsOf(stepText(r,s)):[])]};
+function strayWords(ws,m){const mine=new Set([...herWords(),...wordsOf(m),...timers.flatMap(x=>wordsOf(x.say||''))]);return wordsOf(ws.join(' ')).filter(w=>!FILL.has(w)&&!mine.has(w)).length}
+function chatter(ws,c,m){
+ if(called||((c==='stop'||c==='tcancel')&&timers.some(x=>x.ring)))return false;
+ const loose=LOOSE.test(m.trim())&&!(held&&/^(continue|ready|go)$/.test(m.trim())),n=strayWords(ws,m);
+ if(n<=(loose?0:c[0]==='t'||c==='start'?2:1))return false;
+ /* her own words often come back slightly misheard, joined onto yours */
+ const w=wordsOf(ws.join(' ')),own=new Set(herWords());
+ if(!loose&&(speaking||Date.now()-saidEnd<4000)&&w.filter(x=>own.has(x)).length/w.length>=.5)return false;
+ vWhy='sounded like background talk';return true;
+}
+/* everyday words wait a moment in case a sentence follows; clear commands act at once */
+function soon(t,m,final,f){clearTimeout(pendT);pendText='';const which=/^(start|begin)$/.test(m.trim())&&timers.filter(x=>x.ready).length>1;   /* two timers ready: hear which one */
+ if(final||!(which||(LOOSE.test(m.trim())&&(!called||m.trim()==='go')))){f();return}
+ vWhy='waiting a moment in case more words follow';pendText=t;pendT=setTimeout(()=>{pendText='';const st=step;vAct='';f();vl('  → '+vAct+(st!==step?' now on step '+(step+1):''))},450)}
+const COOKQ=/\b(cook|bake|boil|simmer|fry|roast|grill|heat|hot|temperature|degrees|oven|stove|burner|hob|pan|pot|tray|tin|dish|bowl|mix|stir|whisk|chop|dice|slice|peel|knead|dough|batter|sauce|recipe|ingredients?|substitutes?|instead|swap|replace|without|need|amount|cups?|tablespoons?|teaspoons?|grams?|ounces?|pounds?|servings?|serves?|freeze|fridge|refrigerate|store|reheat|leftovers?|ahead|marinate|rest|rise|done|cooked|raw|burnt|burning|thick|thicken|thin|timers?|minutes|step|salt|pepper|sugar|flour|butter|oil|milk|eggs?|garlic|onions?|chicken|beef|pork|fish|cheese|spicy|season|seasoning|vegan|gluten)\b/;
+function aboutFood(q){
+ if(called||COOKQ.test(q))return true;
+ const r=cur();if(!r)return false;const have=new Set(wordsOf(r.title+' '+r.ingredients.map(i=>i.item).join(' ')).filter(w=>w.length>3).map(sing));
+ return wordsOf(q).some(w=>have.has(sing(w)));
+}
+function notForMe(){vWhy='a question that isn\u2019t about cooking';$('#heard').textContent='If that question was for me, say “Chef” first.'}
 /* voice log: the last few minutes of what the mic heard and what the app did with it, to copy and send when "next" sticks */
 const vlog=[];let vAct='',vWhy='',heardT=0;const vT0=Date.now();
 function vl(x){const s_=((Date.now()-vT0)/1000).toFixed(1);vlog.push(s_+'s '+x);const cut=Date.now()-vT0-180000;while(vlog.length>500||(vlog.length&&parseFloat(vlog[0])*1000<cut))vlog.shift()}
 function hear(text,final,seg){
  const st=step;vAct='';vWhy='';
  vl(`mic${final?' (final)':''}${seg!=null?' ['+seg+']':''}: "${String(text||'').trim()}"${speaking?' · she is talking':Date.now()<quietUntil?' · just after she spoke':''}${firedAt?' · '+firedAt+' words used':''}`);
+ let t_=String(text||'').toLowerCase();called=false;
+ const calls=/\bchef/i.test(saidText)&&(speaking||Date.now()-saidEnd<4000)?[]:[...t_.matchAll(CHEF)];
+ if(calls.length){const l=calls[calls.length-1];t_=t_.slice(l.index+l[0].length).trim();seg=(seg==null?'':seg)+'chef'+calls.length;
+  called=!(firedAt&&calledSeg===seg);calledSeg=seg;
+  if(!t_){calledUntil=Date.now()+6000;clearTimeout(pendT);$('#heard').textContent='Yes? I’m listening.';vl('  → heard Chef');return}
+  text=t_;if(firedAt&&lastSeg===seg&&!t_.startsWith(firedWords))called=true}
+ else if(Date.now()<calledUntil)called=true;
+ if(vpref.noisy&&!called&&!(timers.some(x=>x.ring)&&/\b(stop|quiet|cancel|off)\b/.test(t_))){vl('  → ignored: no “Chef” first (Noisy kitchen is on)');return}
+ const calledNow=called;
  try{hear0(text,final,seg)}catch(e){vl('  ERROR '+(e&&e.message));throw e}
  /* "Heard:" clears after a few seconds, so an old "next" never looks like the one you just said */
  clearTimeout(heardT);heardT=setTimeout(()=>{const hd=$('#heard');if(hd&&/^Heard:/.test(hd.textContent))hd.textContent=''},5000);
+ if(calledNow&&vAct)calledUntil=0;
  if(vAct||st!==step)vl('  → '+(vAct||'')+(st!==step?' now on step '+(step+1):''));else if(vWhy)vl('  → ignored: '+vWhy);
 }
 function hear0(text,final,seg){
  const t=String(text||'').toLowerCase();
  /* "Heard:" shows what you said, not her own voice coming back through the mic */
  const showHeard=x=>{$('#heard').textContent='Heard: "'+String(x).slice(-60)+'"'};
- if(t&&!speaking&&Date.now()>=quietUntil&&!echo(t)&&!(Date.now()-saidEnd<4000&&wordsOf(t).every(w=>wordsOf(saidText).includes(w))))showHeard(t);
+ if(t&&t.split(/\s+/).length<=8&&!speaking&&Date.now()>=quietUntil&&!echo(t)&&!(Date.now()-saidEnd<4000&&wordsOf(t).every(w=>wordsOf(saidText).includes(w))))showHeard(t);
  const words=t.split(/\s+/).filter(Boolean);
  /* a new bit of speech starts fresh. Chrome on a computer doesn't always close off the last bit,
     which used to leave a second "stop" or "start" looking like the old one and get ignored */
@@ -2290,8 +2336,13 @@ function hear0(text,final,seg){
      can hand over a second plain "next" looking exactly like the first one) */
   again=firedAt&&same&&words.length===firedAt&&now_-firedTime>1500,
   newBit=again||(seg!=null?(seg!==lastSeg||gap||(firedAt&&!same)):(firedAt>words.length||(firedAt&&!same)||(!final&&now_-heardAt>2500)));
+ const samePiece=(seg==null||seg===lastSeg)&&words.length>=uttWords.length&&uttWords.length&&words[0]===uttWords[0];
+ if(!samePiece)uttAt=0;else if(words.length>uttWords.length&&now_-heardAt>900)uttAt=uttWords.length;
+ uttWords=words;
  heardAt=now_;if(seg!=null)lastSeg=seg;if(newBit){firedAt=0;fired=false}
- const tail=words.slice(firedAt).slice(-4).join(' ');
+ if(t!==pendText){clearTimeout(pendT);pendText=''}else if(!final)return;
+ const base=Math.max(firedAt,uttAt),fresh=words.slice(base),mark=()=>{fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ')};
+ const tail=fresh.slice(-4).join(' ');
  const done=()=>{if(final){firedAt=0;fired=false}};
  /* while she talks, only "pause" / "stop" get through, and only if she isn't saying that word herself */
  if(speaking||Date.now()<quietUntil){
@@ -2299,43 +2350,47 @@ function hear0(text,final,seg){
   const qm=t.match(/\bhow (much|many)\b.*$/);
   if(!fired&&qm&&!cmdLike(qm[0].trim())&&!$('#cook').classList.contains('hidden')){
    const near=wordsOf((saidParts[saidIdx-1]||'')+' '+saidParts.slice(saidIdx).join(' ')+' '+saidText),mine=wordsOf(qm[0]).filter(w=>!near.includes(w));
-   if(mine.length&&mine.length/wordsOf(qm[0]).length>=.4){clearTimeout(askT);const q=qm[0].trim(),ws_=words;
+   if(mine.length&&mine.length/wordsOf(qm[0]).length>=.4&&aboutFood(qm[0])){clearTimeout(askT);const q=qm[0].trim(),ws_=words;
     askT=setTimeout(()=>{if(fired)return;fired=true;firedTime=Date.now();firedAt=ws_.length;firedWords=ws_.join(' ');const rest=speaking?saidParts.slice(saidIdx).join(' ').trim():'';hush();if(rest)held={tids:[],rest};showHeard(q);ask(q)},700)}
    done();return}
-  if(!fired&&TADJ.test(t)&&!$('#cook').classList.contains('hidden')){const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText));
+  if(!fired&&TADJ.test(t)&&!chatter(fresh,'timer',t.match(TADJ)[0])&&!$('#cook').classList.contains('hidden')){const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText));
    if(!wordsOf(t.match(TADJ)[0]).every(w=>near.includes(w))&&timers.some(x=>!x.ready)){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');showHeard(t.match(TADJ)[0]);hush();adjustTimer(t)}done();return}
-  if(!fired&&XTIMER.test(t)&&!$('#cook').classList.contains('hidden')){const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText));
+  if(!fired&&XTIMER.test(t)&&!chatter(fresh,'timer',t.match(XTIMER)[0])&&!$('#cook').classList.contains('hidden')){const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText));
    if(!wordsOf(t.match(XTIMER)[0]).every(w=>near.includes(w))){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');showHeard(t.match(XTIMER)[0]);hush();extraTimer(t)}done();return}
   if(tail){const near=wordsOf((saidParts[saidIdx-1]||'')+' '+(saidParts[saidIdx]||saidText));
    const mineOK=(c,m)=>!(c[1]!=='start'||step<0||held||timers.some(x=>x.ready))||wordsOf(m[0]).every(w=>near.includes(w));
    const h=cmdIn(tail,mineOK)||cmdIn(tail);
    const ok=h&&(h[1]!=='start'||step<0||held||timers.some(x=>x.ready));
-   const own=h&&wordsOf(h[2][0]).every(w=>near.includes(w));
-   if(ok&&!own&&h[1]==='repeat'&&speaking&&step>=0&&twice('repeat')){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');vWhy='same command again right away (the mic sent it twice)'}
+   const own=h&&!called&&wordsOf(h[2][0]).every(w=>near.includes(w));
+   if(ok&&!own&&chatter(fresh,h[1],h[2][0]));
+   else if(ok&&!own&&h[1]==='repeat'&&speaking&&step>=0&&twice('repeat')){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');vWhy='same command again right away (the mic sent it twice)'}
    else if(ok&&!own&&h[1]==='repeat'&&speaking&&step>=0){lastCmd='repeat';lastCmdAt=Date.now();vAct='command: repeat';fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');showHeard(h[2][0]);const again=saidParts.slice(saidIdx).join(' ').trim();hush();say(again||spokenStep())}
-   else if(ok&&!own){lastHeard=t;showHeard(h[2][0]);fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');run(h[1])}
+   else if(ok&&!own)soon(t,h[2][0],final,()=>{lastHeard=t;showHeard(h[2][0]);mark();run(h[1])});
    else if(h)vWhy=own?'she was saying that word herself':'not a command while she talks';}
   else if(fired)vWhy='already used these words';
   if(!vAct&&!vWhy)vWhy='she was talking (only commands count then)';
   done();return}
  /* the phone's mic often runs the end of her own words and your "next" together ("…when it's in next").
     A command at the very end that she didn't just say herself is you, whatever came before it. */
- {const nw=words.slice(firedAt),end=nw.slice(-2).join(' '),eh=end&&!fired&&cmdIn(end);
+ {const nw=fresh,end=nw.slice(-2).join(' '),eh=end&&!fired&&cmdIn(end);
   if(eh&&!/^(timer|start)$/.test(eh[1])&&nw.length>wordsOf(end).length&&!QWORD.test(nw.join(' '))&&!/\b(how|what|when|why|where|which|should|can|do|is|will)\b/.test(nw.filter(w=>!wordsOf(saidText).includes(w)).join(' '))&&!wordsOf(eh[2][0]).some(w=>wordsOf(saidText).includes(w))&&!$('#cook').classList.contains('hidden')){
-   fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');lastHeard=end;showHeard(eh[2][0]);run(eh[1]);done();return}}
- if(echo(final?t:tail)){vWhy='sounded like her own words';done();return}
+   const em=cmdIn(nw.slice(-4).join(' ')),m_=(em&&em[1]===eh[1]?em:eh)[2][0];if(!chatter(nw,eh[1],m_))soon(t,m_,final,()=>{mark();lastHeard=end;showHeard(eh[2][0]);run(eh[1])});done();return}}
+ if(!called&&echo(final?t:tail)){vWhy='sounded like her own words';done();return}
  /* serving changes, new timers and questions wait for the whole phrase */
- if(SERV.test(t)){if(final){lastHeard=t;if(!fired)run('serv');fired=false}return}
- if(TADJ.test(t)&&timers.some(x=>!x.ready)){if(!fired&&!$('#cook').classList.contains('hidden')){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');adjustTimer(t)}if(final)fired=false;return}
- if(XTIMER.test(t)){if(!fired&&!$('#cook').classList.contains('hidden')){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');extraTimer(t)}if(final)fired=false;return}
- if(QWORD.test(t.trim())&&!(()=>{const hh=CMDS.find(([re])=>re.test(t.trim()));return hh&&hh[1]!=='timer'&&wordsOf(t).length<=4})()){
+ if(SERV.test(t)&&!chatter(fresh,'serv',t.match(SERV)[0])){if(final){lastHeard=t;if(!fired)run('serv');fired=false}return}
+ if(TADJ.test(t)&&!chatter(fresh,'timer',t.match(TADJ)[0])&&timers.some(x=>!x.ready)){if(!fired&&!$('#cook').classList.contains('hidden')){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');adjustTimer(t)}if(final)fired=false;return}
+ if(XTIMER.test(t)&&!chatter(fresh,'timer',t.match(XTIMER)[0])){if(!fired&&!$('#cook').classList.contains('hidden')){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');extraTimer(t)}if(final)fired=false;return}
+ const qt=words.slice(uttAt).join(' ');
+ if(QWORD.test(qt)&&!(()=>{const hh=CMDS.find(([re])=>re.test(qt));return hh&&hh[1]!=='timer'&&(wordsOf(qt).length<=4||!aboutFood(qt))})()){
   /* answer after a short silence instead of waiting for the phone to decide you're done */
   clearTimeout(askT);const cooking=!$('#cook').classList.contains('hidden');
-  if(final){if(!fired&&cooking)ask(t);fired=false;return}
-  askT=setTimeout(()=>{if(!fired&&cooking&&!$('#cook').classList.contains('hidden')){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');ask(t)}},900);return}
+  const forMe=aboutFood(qt);
+  if(final){if(!fired&&cooking){if(forMe)ask(qt);else notForMe()}fired=false;return}
+  if(!forMe){vWhy='a question, not about cooking so far';return}
+  askT=setTimeout(()=>{if(!fired&&cooking&&!$('#cook').classList.contains('hidden')){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');ask(qt)}},900);return}
  if(tail){
   const hit=cmdIn(tail,(c)=>c[1]==='start'&&!(step<0||held||timers.some(x=>x.ready))&&/\bnext\b|done/.test(tail))||cmdIn(tail);
-  if(hit){fired=true;firedTime=Date.now();firedAt=words.length;firedWords=words.join(' ');lastHeard=t;run(hit[1])}else vWhy='no command in it';
+  if(hit){if(!chatter(fresh,hit[1],hit[2][0]))soon(t,hit[2][0],final,()=>{mark();lastHeard=t;run(hit[1])})}else vWhy='no command in it';
  }else if(words.length)vWhy='already used these words';
  done();
 }
@@ -2344,7 +2399,8 @@ function syncHold(){const b=$('#cHold');if(b){b.textContent=held?'Continue':'Pau
    last sentence), which skipped a step. The same command again within about a second is that echo, not you. */
 let lastCmd='',lastCmdAt=0;
 const twice=c=>c===lastCmd&&Date.now()-lastCmdAt<1300&&/^(next|back|repeat|start|ing|hold|stop)$/.test(c);
-function run(c){if(twice(c)){vWhy='same command again right away (the mic sent it twice)';return}
+function run(c){if(c==='timer'&&lastCmd==='start'&&Date.now()-lastCmdAt<2000){vWhy='the end of "start the ... timer"';return}
+ if(twice(c)){vWhy='same command again right away (the mic sent it twice)';return}
  lastCmd=c;lastCmdAt=Date.now();firedTime=Date.now();vAct+=(vAct?', ':'')+'command: '+c;run0(c);syncHold()}
 function run0(c){
  const r=cur();if(!r||$('#cook').classList.contains('hidden'))return;
